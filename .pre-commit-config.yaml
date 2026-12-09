@@ -55,17 +55,11 @@ repos:
         types: [text]
         entry: uv run trailing-whitespace-fixer
         stages: [pre-commit, pre-push, manual]
+  - repo: https://github.com/RotorHazard/rhfest-action
+    rev: v4.0.0
+    hooks:
       - id: rhfest
         name: Check RHFest
-        language: system
-        entry: docker
-        args:
-          [
-            "run",
-            "--rm",
-            "--pull=always",
-            "-v",
-            ".:/repo",
-            "ghcr.io/rotorhazard/rhfest-action:latest",
-          ]
+        language_version: python3.15
         pass_filenames: false
+        always_run: false
