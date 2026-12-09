@@ -59,7 +59,7 @@ jobs:
       - name: Run RHFest validation
         id: rhfest
         continue-on-error: true
-        uses: docker://ghcr.io/rotorhazard/rhfest-action:v3
+        uses: RotorHazard/rhfest-action@v4.0.0
 
       - name: Assert expected RHFest result
         env:
