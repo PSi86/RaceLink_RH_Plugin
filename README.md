@@ -55,10 +55,10 @@ uv run pre-commit run --all-files      # full check
 
 ## RHFest validation
 
-RHFest v4 runs without Docker. The pre-commit hook uses an installed Python 3.15 interpreter. Run it from the repository root:
+RHFest v4 runs without Docker. The pre-commit hook uses an installed Python 3.13 interpreter. Run it from the repository root:
 
 ```bash
-uvx --python 3.15 pre-commit run rhfest --all-files
+uvx --python 3.13 pre-commit run rhfest --all-files
 ```
 
 ## Installation modes
