@@ -77,6 +77,25 @@ def _handle_startup(
     _sync_adapter_state(rh_adapter, broadcast_panels=True)  # scopes=None → FULL
 
 
+def _register_race_events(
+    rhapi: Any,
+    rl_app: Any,
+    rh_adapter: RotorHazardUIAdapter,
+) -> None:
+    """Connect the host and the start/finish tint to RotorHazard's race events."""
+    rhapi.events.on(Evt.RACE_START, rl_app.rl_instance.onRaceStart)
+    rhapi.events.on(Evt.RACE_FINISH, rl_app.rl_instance.onRaceFinish)
+    rhapi.events.on(Evt.RACE_STOP, rl_app.rl_instance.onRaceStop)
+
+    service = rl_app.services.get("track_effects")
+    if service is None:
+        logger.info("RaceLink: this RaceLink_Host version has no track effects")
+        return
+    track_effects = rh_adapter.enable_track_effects(service)
+    rhapi.events.on(Evt.RACE_STAGE, track_effects.on_race_stage)
+    rhapi.events.on(Evt.CROSSING_ENTER, track_effects.on_crossing_enter)
+
+
 def initialize(rhapi: Any) -> RaceLinkPlugin:
     """Initialize the RaceLink host runtime inside RotorHazard.
 
@@ -195,9 +214,7 @@ def initialize(rhapi: Any) -> RaceLinkPlugin:
         Evt.STARTUP,
         lambda args: _handle_startup(rl_app.rl_instance, rh_adapter, args),
     )
-    rhapi.events.on(Evt.RACE_START, rl_app.rl_instance.onRaceStart)
-    rhapi.events.on(Evt.RACE_FINISH, rl_app.rl_instance.onRaceFinish)
-    rhapi.events.on(Evt.RACE_STOP, rl_app.rl_instance.onRaceStop)
+    _register_race_events(rhapi, rl_app, rh_adapter)
     shutdown_evt = getattr(Evt, "SHUTDOWN", None)
     if shutdown_evt is not None:
         rhapi.events.on(shutdown_evt, lambda _args: plugin.shutdown())

@@ -17,6 +17,7 @@ from racelink.domain import (
 from .actions import RotorHazardActionsMixin
 from .dataio import RotorHazardDataIOMixin
 from .source import RotorHazardSource
+from .track_effects import TrackEffects
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,8 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
     ``rl_quickset_brightness``, and ``run_quickset``.
 
     Dynamic UI elements re-register only when their backing data changes:
-    ``rl_assignToGroup`` for ``GROUPS``, ``rl_quickset_group`` for
-    ``GROUPS``, ``rl_quickset_preset`` for ``RL_PRESETS``, the
+    ``rl_assignToGroup``, ``rl_quickset_group`` and ``rl_fx_start_group``
+    for ``GROUPS``, ``rl_quickset_preset`` for ``RL_PRESETS``, the
     default-group ``ActionEffect`` for ``GROUPS`` or ``RL_PRESETS``, and
     special ``ActionEffect`` definitions for ``GROUPS``, ``DEVICES``,
     ``DEVICE_MEMBERSHIP``, or ``RL_PRESETS``.
@@ -61,6 +62,12 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         # registered every sync because their option sets change.
         self._settings_panel_bootstrapped = False
         self._quickset_panel_bootstrapped = False
+        self.track_effects: TrackEffects | None = None
+
+    def enable_track_effects(self, service: Any) -> TrackEffects:
+        """Add the start/finish tint; ``service`` is the host's track effects."""
+        self.track_effects = TrackEffects(service, self.controller, self.rhapi)
+        return self.track_effects
 
     def _devices(self) -> list[Any]:
         """Return the current device repository contents."""
@@ -185,6 +192,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         if needs_groups:
             self._register_assign_to_group_only()
             self._register_quickset_group_only()
+            self._register_track_effects_ui()
             touched_default_action = True
             touched_settings = True
             touched_run = True
@@ -282,6 +290,12 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
             self._settings_panel_bootstrapped = True
         # Dynamic: depends on the current group list.
         self._register_assign_to_group_only()
+        self._register_track_effects_ui()
+
+    def _register_track_effects_ui(self) -> None:
+        """Register the start/finish tint (its group list tracks ``GROUPS``)."""
+        if self.track_effects is not None:
+            self.track_effects.register_ui()
 
     def _register_static_settings_fields(self) -> None:
         """Register settings fields that do not depend on runtime state."""

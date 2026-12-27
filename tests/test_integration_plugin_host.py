@@ -103,6 +103,8 @@ def _bootstrap_module_with_stubs() -> Any:
         RACE_START="race_start",
         RACE_FINISH="race_finish",
         RACE_STOP="race_stop",
+        RACE_STAGE="race_stage",
+        CROSSING_ENTER="crossing_enter",
     )
     sys.modules["eventmanager"] = eventmanager
 
@@ -119,6 +121,7 @@ def _bootstrap_module_with_stubs() -> Any:
             self.registerActions = Mock()
             self.sync_rotorhazard_ui = Mock()
             self.apply_scoped_update = Mock()
+            self.enable_track_effects = Mock()
 
     ui_mod.RotorHazardUIAdapter = _UiAdapter
     sys.modules["custom_plugins.racelink_rh_plugin.plugin.ui"] = ui_mod
@@ -144,7 +147,14 @@ def test_initialize_wires_events_callbacks_and_lifecycle() -> None:
         assert getattr(rhapi, "racelink", None) is plugin
         assert getattr(rhapi, "event_source", None) is not None
 
-        for event_name in ("startup", "race_start", "race_finish", "race_stop"):
+        for event_name in (
+            "startup",
+            "race_start",
+            "race_finish",
+            "race_stop",
+            "race_stage",
+            "crossing_enter",
+        ):
             assert rhapi.events.handlers_for(event_name), f"no handler for {event_name}"
 
         assert callable(plugin.controller.on_persistence_changed)
