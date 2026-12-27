@@ -153,12 +153,12 @@ def _ensure_host_runtime_available() -> None:
         raise RuntimeError(message) from exc
 
 
-def initialize(*args: object, **kwargs: object) -> object:
+def initialize(rhapi: object) -> object:
     """Load the RotorHazard adapter bootstrap lazily for plugin initialization."""
     _ensure_host_runtime_available()
     bootstrap_module = importlib.import_module(".plugin.bootstrap", package=__package__)
     bootstrap_initialize = bootstrap_module.initialize
-    return bootstrap_initialize(*args, **kwargs)
+    return bootstrap_initialize(rhapi)
 
 
 __all__ = ["initialize"]

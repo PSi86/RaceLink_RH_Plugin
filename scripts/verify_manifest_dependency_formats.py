@@ -10,8 +10,8 @@ from pathlib import Path
 
 from sync_racelink_host_dependency import _load_dependency
 
-# Mirrors RHFest v3 dependency validation from
-# https://github.com/RotorHazard/rhfest-action/blob/develop/rhfest/const.py
+# Mirrors RHFest v4.0.0 dependency validation from
+# https://github.com/RotorHazard/rhfest-action/blob/v4.0.0/rhfest/const.py
 PYPI_PACKAGE_REGEX = re.compile(
     r"^[a-zA-Z0-9.-]+"
     r"(?:\s*(~=|==|!=|<=|>=|<|>|===)\s*\d+(?:\.\d+)*(\.\*)?)?$"
