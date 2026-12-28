@@ -1,9 +1,12 @@
-"""Soft tint at start/finish in the pilot's colour.
+"""Soft tint at start/finish in the colour of the pilot's seat.
 
-RaceLink_Host sends the pilots' colours to the nodes when a race is staged and
+RaceLink_Host sends the seats' colours to the nodes when a race is staged and
 one packet per crossing. The nodes mix the colour into the running effect and
 fade it out by themselves. It is off until the operator chooses the group that
 stands at start/finish.
+
+The colours come from RotorHazard: by default every seat has its own, and
+"Color Mode" on the Format page can switch to the pilot's or the frequency's.
 """
 
 from __future__ import annotations
@@ -22,7 +25,9 @@ OPT_DURATION_MS = "rl_fx_duration_ms"
 
 OFF = 0
 MAX_GROUP_ID = 254
-DEFAULT_STRENGTH_PCT = 40
+# WLED applies its gamma correction after the tint: 40 % would reach the LEDs
+# as 13 %, 80 % as 61 %.
+DEFAULT_STRENGTH_PCT = 80
 DEFAULT_DURATION_MS = 1600
 # The packet carries the duration in one byte, in steps of 50 ms.
 MIN_DURATION_MS = 50
@@ -43,7 +48,7 @@ class TrackEffects:
     # -- race events ---------------------------------------------------------
 
     def on_race_stage(self, args: dict[str, Any] | None) -> None:
-        """Send the pilots' colours before the race."""
+        """Send the seats' colours before the race."""
         if self._start_group() == OFF:
             return
         colors = (args or {}).get("race_node_colors")
@@ -86,7 +91,7 @@ class TrackEffects:
                 UIFieldType.SELECT,
                 options=options,
                 value=OFF,
-                desc="Gates that glow softly in the pilot's colour at each crossing",
+                desc="Gates that glow softly in the seat's colour at each crossing",
             ),
             PANEL,
         )
@@ -98,7 +103,7 @@ class TrackEffects:
                 "Tint strength (%)",
                 UIFieldType.BASIC_INT,
                 value=DEFAULT_STRENGTH_PCT,
-                desc="How much of the pilot's colour is mixed into the running effect",
+                desc="How much of the seat's colour is mixed into the running effect",
             ),
             PANEL,
         )

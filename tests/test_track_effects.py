@@ -1,5 +1,5 @@
 # ruff: noqa: S101
-"""Tests for the start/finish tint in the pilots' colours."""
+"""Tests for the start/finish tint in the seats' colours."""
 
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ def test_colours_go_out_at_staging_and_a_tint_at_every_crossing() -> None:
     rig = _Rig(rl_fx_start_group="2")
     rig.fx.on_race_stage({"race_node_colors": COLORS})
     rig.fx.on_crossing_enter({"nodeIndex": 1, "color": 0x00FF00})
-    assert rig.service.calls == [("colors", COLORS), ("fx", 1, [2], 102, 1600)]
+    assert rig.service.calls == [("colors", COLORS), ("fx", 1, [2], 204, 1600)]
 
 
 @pytest.mark.parametrize(
@@ -126,7 +126,7 @@ def test_colours_go_out_at_staging_and_a_tint_at_every_crossing() -> None:
         ("25", "3000", (64, 3000)),
         ("250", "99999", (255, 12750)),
         ("0", "-5", (0, 50)),
-        ("", "abc", (102, 1600)),
+        ("", "abc", (204, 1600)),
     ],
 )
 def test_strength_and_duration_come_from_the_settings(
