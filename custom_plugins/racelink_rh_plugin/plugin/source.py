@@ -51,6 +51,8 @@ class RotorHazardSource(EventSource):
 
         callsign_by_slot: dict[int, str] = {}
         for heat_node in heat_nodes:
+            if heat_node.node_index is None:  # not flying in this heat
+                continue
             slot = int(heat_node.node_index)
             pilot_id = heat_node.pilot_id
             pilot = (
