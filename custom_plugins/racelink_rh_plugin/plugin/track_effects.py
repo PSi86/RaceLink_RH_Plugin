@@ -46,12 +46,13 @@ class TrackEffects:
 
     def on_race_stage(self, args: dict[str, Any] | None) -> None:
         """Send the seats' colours before the race."""
-        if self._start_group() == OFF:
+        group = self._start_group()
+        if group == OFF:
             return
         colors = (args or {}).get("race_node_colors")
         if colors is None:
             colors = self._rhapi.race.seat_colors
-        self._service.send_seat_colors(colors)
+        self._service.send_seat_colors(colors, groups=[group])
 
     def on_crossing_enter(self, args: dict[str, Any]) -> None:
         """Tint the start/finish gate when a pilot arrives."""

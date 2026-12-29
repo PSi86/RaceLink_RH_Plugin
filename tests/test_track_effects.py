@@ -61,8 +61,8 @@ class _Service:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, ...]] = []
 
-    def send_seat_colors(self, colors: Any) -> bool:
-        self.calls.append(("colors", list(colors)))
+    def send_seat_colors(self, colors: Any, *, groups: Any) -> bool:
+        self.calls.append(("colors", list(colors), list(groups)))
         return True
 
     def send_track_fx(
@@ -117,7 +117,7 @@ def test_colours_go_out_at_staging_and_a_tint_at_every_crossing() -> None:
     rig = _Rig(rl_fx_start_group="2")
     rig.fx.on_race_stage({"race_node_colors": COLORS})
     rig.fx.on_crossing_enter({"nodeIndex": 1, "color": 0x00FF00})
-    assert rig.service.calls == [("colors", COLORS), ("fx", 1, [2], 204, 1600)]
+    assert rig.service.calls == [("colors", COLORS, [2]), ("fx", 1, [2], 204, 1600)]
 
 
 @pytest.mark.parametrize(
