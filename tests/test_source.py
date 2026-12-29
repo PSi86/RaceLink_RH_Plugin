@@ -25,6 +25,13 @@ class RotorHazardSourceTests(unittest.TestCase):
         racelink_core_mod.EventSource = EventSource
         sys.modules["racelink.core"] = racelink_core_mod
 
+        # The numbers are those of RotorHazard 4.6.0-beta.1.
+        rhrace_mod = types.ModuleType("RHRace")
+        rhrace_mod.RaceStatus = types.SimpleNamespace(
+            READY=0, RACING=1, DONE=2, STAGING=3
+        )
+        sys.modules["RHRace"] = rhrace_mod
+
         source_path = (
             Path(__file__).resolve().parents[1]
             / "custom_plugins/racelink_rh_plugin/plugin/source.py"
@@ -95,6 +102,17 @@ class RotorHazardSourceTests(unittest.TestCase):
                 (3, "Bravo", "A4"),
             ],
         )
+
+    def test_a_race_lasts_from_staging_until_it_is_stopped(self) -> None:
+        """The state is read again every time, nothing is remembered."""
+        race = types.SimpleNamespace(status=0)
+        source = self.RotorHazardSource(
+            controller=object(), rhapi=types.SimpleNamespace(race=race)
+        )
+        seen = []
+        for race.status in (0, 3, 1, 2, 0):  # ready, staging, racing, done, cleared
+            seen.append(source.race_active())
+        self.assertEqual(seen, [False, True, True, False, False])  # noqa: PT009
 
     def test_heat_slots_without_a_seat_are_skipped(self) -> None:
         """RotorHazard gives the unused slots of a heat no seat."""

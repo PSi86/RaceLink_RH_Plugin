@@ -83,6 +83,15 @@ def _register_race_events(
     rh_adapter: RotorHazardUIAdapter,
 ) -> None:
     """Connect the host and the start/finish tint to RotorHazard's race events."""
+    # RotorHazard keeps one handler per event and module. For the staging there
+    # are two, this one of the host and that of the track effects.
+    on_race_stage = getattr(rl_app.rl_instance, "onRaceStage", None)
+    if on_race_stage is None:
+        logger.warning(
+            "RaceLink: this RaceLink_Host version does not lock anything during a race"
+        )
+    else:
+        rhapi.events.on(Evt.RACE_STAGE, on_race_stage)
     rhapi.events.on(Evt.RACE_START, rl_app.rl_instance.onRaceStart)
     rhapi.events.on(Evt.RACE_FINISH, rl_app.rl_instance.onRaceFinish)
     rhapi.events.on(Evt.RACE_STOP, rl_app.rl_instance.onRaceStop)

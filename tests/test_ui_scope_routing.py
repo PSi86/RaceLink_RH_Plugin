@@ -18,6 +18,7 @@ HOST_ROOT = PLUGIN_ROOT.parent / "RaceLink_Host"
 def _install_module_stubs() -> None:
     """Install minimal stand-ins for RotorHazard-side runtime modules."""
     _install_eventmanager_stub()
+    _install_rhrace_stub()
     _install_controller_stub()
     _install_data_export_stub()
     _install_data_import_stub()
@@ -39,6 +40,13 @@ def _install_eventmanager_stub() -> None:
             CONFIG_SET="configSet",
         )
         sys.modules["eventmanager"] = eventmanager
+
+
+def _install_rhrace_stub() -> None:
+    if "RHRace" not in sys.modules:
+        rhrace = types.ModuleType("RHRace")
+        rhrace.RaceStatus = types.SimpleNamespace(READY=0, RACING=1, DONE=2, STAGING=3)
+        sys.modules["RHRace"] = rhrace
 
 
 def _install_controller_stub() -> None:

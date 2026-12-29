@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from racelink.core import EventSource
+from RHRace import RaceStatus
 
 type HeatSlot = tuple[int, str, str]
 
@@ -31,6 +32,14 @@ class RotorHazardSource(EventSource):
     def snapshot(self) -> dict[str, list[HeatSlot]]:
         """Return a current snapshot of exposed RotorHazard state."""
         return {"current_heat_slots": self.get_current_heat_slot_list()}
+
+    def race_active(self) -> bool:
+        """Tell the host whether the radio belongs to a race now.
+
+        That is from staging until the race is stopped. When the time is up the
+        race is still running, the pilots finish their lap.
+        """
+        return self.rhapi.race.status in (RaceStatus.STAGING, RaceStatus.RACING)
 
     def get_current_heat_slot_list(self) -> list[HeatSlot]:
         """Build a channel/callsign list for the current heat."""

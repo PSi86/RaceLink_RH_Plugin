@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import inspect
 import pathlib
 import sys
 import types
@@ -15,7 +16,7 @@ PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST_ROOT = PLUGIN_ROOT.parent / "RaceLink_Host"
 
 type EventHandler = Any
-type HandlerMap = dict[str, list[EventHandler]]
+type HandlerMap = dict[str, dict[str, EventHandler]]
 
 
 class _FakeDb:
@@ -56,14 +57,16 @@ class _FakeEvents:
         self.handlers: HandlerMap = {}
 
     def on(self, event: str, handler: EventHandler) -> None:
-        self.handlers.setdefault(event, []).append(handler)
+        # Like RotorHazard: a second handler from the same module replaces the first.
+        module = inspect.getmodule(handler).__name__
+        self.handlers.setdefault(event, {})[module] = handler
 
     def emit(self, event: str, args: Any = None) -> None:
-        for handler in list(self.handlers.get(event, [])):
+        for handler in self.handlers_for(event):
             handler(args)
 
     def handlers_for(self, event: str) -> list[EventHandler]:
-        return list(self.handlers.get(event, []))
+        return list(self.handlers.get(event, {}).values())
 
 
 class _FakeFields:
@@ -118,7 +121,7 @@ def _bootstrap_module_with_stubs() -> Any:
         def __init__(self, controller: Any, rhapi: Any) -> None:
             self.controller = controller
             self.rhapi = rhapi
-            self.source = object()
+            self.source = types.SimpleNamespace(race_active=lambda: True)
             self.apply_presets_options = Mock()
             self.register_rl_dataimporter = Mock()
             self.register_rl_dataexporter = Mock()
@@ -168,6 +171,17 @@ def test_initialize_wires_events_callbacks_and_lifecycle() -> None:
 
         plugin.shutdown()
         plugin.shutdown()
+
+
+def test_the_host_knows_about_the_race() -> None:
+    """The host asks the plugin, and hears of the staging besides the tint."""
+    with _bootstrap_module_with_stubs() as bootstrap:
+        rhapi = _FakeRhApi()
+        plugin = bootstrap.initialize(rhapi)
+        assert plugin.controller.race_active() is True
+        handlers = rhapi.events.handlers_for("race_stage")
+        assert plugin.controller.onRaceStage in handlers
+        assert len(handlers) == 2
 
 
 def test_bootstrap_propagates_host_api_contract() -> None:
