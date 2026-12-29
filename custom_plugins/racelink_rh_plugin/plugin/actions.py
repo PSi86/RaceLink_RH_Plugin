@@ -9,6 +9,8 @@ from EventActions import ActionEffect
 from racelink.domain import get_specials_config
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
 
+from .group_numbers import NO_GROUP, OPT_QUICKSET_GROUP, group_number
+
 logger = logging.getLogger(__name__)
 
 type ActionPayload = dict[str, Any]
@@ -61,7 +63,7 @@ class RotorHazardActionsMixin:
                 "rl_action_group",
                 "Node Group",
                 UIFieldType.SELECT,
-                options=self.controller.uiGroupList,
+                options=self.with_no_group(self.controller.uiGroupList),
                 value=self.controller.uiGroupList[0].value,
             ),
             UIField(
@@ -376,7 +378,7 @@ class RotorHazardActionsMixin:
             f"rl_special_{fn_key}_group",
             "Group",
             UIFieldType.SELECT,
-            options=options,
+            options=self.with_no_group(options),
             value=options[0].value,
         )
 
@@ -472,6 +474,12 @@ class RotorHazardActionsMixin:
             logger.warning("specialAction: comm function missing: %s", comm_name)
             return
 
+        if mode == "group" and action.get(f"rl_special_{fn_key}_group") == NO_GROUP:
+            # Not the same as a field that was never set: without any target
+            # the start block control goes to all start blocks.
+            self._report_no_group()
+            return
+
         params = self._collect_special_params(action, fn_key, fn_info)
         target_device, target_group = self._resolve_special_target(
             action=action,
@@ -529,11 +537,7 @@ class RotorHazardActionsMixin:
                 target_device = self.controller.getDeviceFromAddress(target_addr)
             return target_device, None
 
-        try:
-            target_group = int(action.get(f"rl_special_{fn_key}_group"))
-        except Exception:
-            target_group = None
-        return None, target_group
+        return None, group_number(action.get(f"rl_special_{fn_key}_group"))
 
     def _coerce_action_value(self, value: Any) -> Any:
         """Coerce string-like values to integers when possible."""
@@ -643,7 +647,7 @@ class RotorHazardActionsMixin:
                 return
             logger.debug("Action triggered")
             self._send_group_action(
-                group_id=int(action["rl_action_group"]),
+                group_id=group_number(action["rl_action_group"]),
                 brightness=int(action.get("rl_action_brightness", 70)),
                 preset_id=preset_id,
             )
@@ -651,7 +655,7 @@ class RotorHazardActionsMixin:
         if "manual" in action:
             logger.debug("Manual triggered")
             self._send_group_action(
-                group_id=int(self.rhapi.db.option("rl_quickset_group", None)),
+                group_id=group_number(self.rhapi.db.option(OPT_QUICKSET_GROUP, None)),
                 brightness=int(self.rhapi.db.option("rl_quickset_brightness", None)),
                 preset_id=int(self.rhapi.db.option("rl_quickset_preset", None)),
             )
@@ -659,11 +663,14 @@ class RotorHazardActionsMixin:
     def _send_group_action(
         self,
         *,
-        group_id: int,
+        group_id: int | None,
         brightness: int,
         preset_id: int,
     ) -> None:
         """Apply a RL preset to a group (broadcast) by id."""
+        if group_id is None:
+            self._report_no_group()
+            return
         ok = self.controller.sendRlPresetById(
             preset_id,
             targetGroup=group_id,
@@ -671,3 +678,9 @@ class RotorHazardActionsMixin:
         )
         if not ok:
             logger.warning("groupSwitch: preset id=%r could not be applied", preset_id)
+
+    def _report_no_group(self) -> None:
+        """Tell the operator that an action has no group and did nothing."""
+        message = "RaceLink: no group chosen, nothing was sent."
+        logger.warning(message)
+        self.rhapi.ui.message_notify(message)

@@ -36,6 +36,7 @@ def _install_eventmanager_stub() -> None:
             RACE_START="race_start",
             RACE_FINISH="race_finish",
             RACE_STOP="race_stop",
+            CONFIG_SET="configSet",
         )
         sys.modules["eventmanager"] = eventmanager
 

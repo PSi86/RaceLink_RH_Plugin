@@ -16,6 +16,7 @@ from racelink.domain import (
 )
 from .actions import RotorHazardActionsMixin
 from .dataio import RotorHazardDataIOMixin
+from .group_numbers import NO_GROUP, GroupNumbers, exists
 from .source import RotorHazardSource
 from .track_effects import TrackEffects
 
@@ -63,6 +64,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         self._settings_panel_bootstrapped = False
         self._quickset_panel_bootstrapped = False
         self.track_effects: TrackEffects | None = None
+        self._group_numbers = GroupNumbers(controller, rhapi)
 
     def enable_track_effects(self, service: Any) -> TrackEffects:
         """Add the start/finish tint; ``service`` is the host's track effects."""
@@ -78,7 +80,12 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         return self.controller.group_repository.list()
 
     def refresh_ui_state(self) -> None:
-        """Refresh cached controller UI lists from current repositories."""
+        """Refresh cached controller UI lists from current repositories.
+
+        The stored group numbers first: the fields registered afterwards show
+        them.
+        """
+        self._group_numbers.follow()
         self.controller.uiDeviceList = self.createUiDevList()
         self.controller.uiGroupList = self.createUiGroupList()
         self.controller.uiDiscoveryGroupList = self.createUiGroupList(
@@ -467,6 +474,8 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         }
         group_options: list[UIFieldSelectOption] = []
         for index, group in enumerate(self._groups()):
+            if not exists(group):
+                continue
             group_name = str(getattr(group, "name", ""))
             if self._is_all_devices_broadcast_group(group):
                 if capability_set and "WLED" not in capability_set:
@@ -510,11 +519,16 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         logger.debug("RL: Creating UI group select options")
         group_options: list[UIFieldSelectOption] = []
         for index, group in enumerate(self._groups()):
-            if exclude_static and group.static_group != 0:
+            if not exists(group) or (exclude_static and group.static_group != 0):
                 continue
             value = 255 if self._is_all_devices_broadcast_group(group) else index
             group_options.append(UIFieldSelectOption(value, group.name))
         return group_options
+
+    @staticmethod
+    def with_no_group(options: list[UIFieldSelectOption]) -> list[UIFieldSelectOption]:
+        """Add the entry a setting has when its group was deleted."""
+        return [*options, UIFieldSelectOption(NO_GROUP, "— no group —")]
 
     def register_quickset_ui(self) -> None:
         """Register the quickset panel and its elements.
@@ -546,7 +560,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
                 "rl_quickset_group",
                 "Node Group",
                 UIFieldType.SELECT,
-                options=self.controller.uiGroupList,
+                options=self.with_no_group(self.controller.uiGroupList),
                 value=self.controller.uiGroupList[0].value,
             ),
             "rl_quickset",

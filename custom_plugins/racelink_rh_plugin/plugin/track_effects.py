@@ -11,15 +11,13 @@ The colours come from RotorHazard: by default every seat has its own, and
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
 
-logger = logging.getLogger(__name__)
+from .group_numbers import OPT_START_GROUP, exists
 
 PANEL = "rl_track_effects"
-OPT_START_GROUP = "rl_fx_start_group"
 OPT_STRENGTH = "rl_fx_strength"
 OPT_DURATION_MS = "rl_fx_duration_ms"
 
@@ -43,7 +41,6 @@ class TrackEffects:
         self._controller = controller
         self._rhapi = rhapi
         self._bootstrapped = False
-        self._known_groups: list[Any] = []
 
     # -- race events ---------------------------------------------------------
 
@@ -75,14 +72,13 @@ class TrackEffects:
 
     def register_ui(self) -> None:
         """Register the settings panel; refresh the group list on every call."""
-        self._follow_start_group()
         if not self._bootstrapped:
             self._rhapi.ui.register_panel(PANEL, "RaceLink Track Effects", "settings")
         options = [UIFieldSelectOption(OFF, "Off")]
         options += [
             UIFieldSelectOption(gid, group.name)
-            for gid, group in enumerate(self._known_groups)
-            if 1 <= gid <= MAX_GROUP_ID and not group.static_group
+            for gid, group in enumerate(self._controller.group_repository.list())
+            if 1 <= gid <= MAX_GROUP_ID and exists(group) and not group.static_group
         ]
         self._rhapi.fields.register_option(
             UIField(
@@ -118,34 +114,6 @@ class TrackEffects:
             PANEL,
         )
         self._bootstrapped = True
-
-    def _follow_start_group(self) -> None:
-        """Keep the chosen group when the group list changes.
-
-        The option holds a group number, and reordering or deleting groups
-        renumbers them. The previous list tells which group was meant.
-        """
-        previous = self._known_groups
-        self._known_groups = list(self._controller.group_repository.list())
-        gid = self._start_group()
-        if gid == OFF or gid >= len(previous):
-            return
-        chosen = previous[gid]
-        for new_gid, group in enumerate(self._known_groups):
-            if group is chosen:
-                if new_gid != gid:
-                    self._rhapi.db.option_set(OPT_START_GROUP, new_gid)
-                return
-        # Loading a configuration replaces all group objects.
-        if (
-            gid < len(self._known_groups)
-            and self._known_groups[gid].name == chosen.name
-        ):
-            return
-        self._rhapi.db.option_set(OPT_START_GROUP, OFF)
-        message = f"RaceLink group {chosen.name} is gone: start/finish tint is off."
-        logger.warning(message)
-        self._rhapi.ui.message_notify(message)
 
     def _start_group(self) -> int:
         return self._int_option(OPT_START_GROUP, OFF, OFF, MAX_GROUP_ID)
