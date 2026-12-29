@@ -5,12 +5,17 @@ the event actions. RaceLink_Host gives groups other numbers when the operator
 applies a new order or closes gaps. The previous group list tells which group a
 stored number stood for, so the settings move along. A setting whose group is
 deleted ends up with no group, never with another one or with all of them.
+
+The setting remembers which group it had. When the group is there again, for
+example because the configuration was loaded again, the setting gets it back,
+unless the operator has chosen another one in the meantime.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass, field
 from typing import Any
 
 from eventmanager import Evt
@@ -24,12 +29,28 @@ NO_GROUP = "none"
 OPT_QUICKSET_GROUP = "rl_quickset_group"
 OPT_ASSIGN_GROUP = "rl_assignToGroup"
 OPT_START_GROUP = "rl_fx_start_group"
-# Option -> value without a group, and what that means for the operator.
+# Option -> value without a group, what that means for the operator, and what
+# it means when the group is back.
 _OPTIONS = {
-    OPT_QUICKSET_GROUP: (NO_GROUP, "the quickset has no group"),
-    OPT_ASSIGN_GROUP: (0, "discovered devices go to a new group"),
-    OPT_START_GROUP: (0, "the start/finish tint is off"),
+    OPT_QUICKSET_GROUP: (
+        NO_GROUP,
+        "the quickset has no group",
+        "the quickset uses it again",
+    ),
+    OPT_ASSIGN_GROUP: (
+        0,
+        "discovered devices go to a new group",
+        "discovered devices go to it again",
+    ),
+    OPT_START_GROUP: (
+        0,
+        "the start/finish tint is off",
+        "the start/finish tint uses it again",
+    ),
 }
+# The groups that were lost, as {<setting>: {"id": ..., "name": ...}}. The
+# options share one entry of this name, an event action carries its own.
+LOST_GROUPS = "rl_lost_groups"
 
 _ACTION_EFFECT = "gcaction"
 _ACTION_FIELD = "rl_action_group"
@@ -48,27 +69,94 @@ def group_number(value: Any) -> int | None:
         return None
 
 
+def _uid(group: Any) -> str | None:
+    """Read what tells a group from all others. An older RaceLink_Host has none."""
+    return getattr(group, "uid", None)
+
+
+def _is_reload(previous: list[Any], now: list[Any]) -> bool:
+    """Tell a loaded configuration, in which all group objects are new."""
+    known = {id(group) for group in now}
+    return bool(previous) and not any(id(group) in known for group in previous)
+
+
+def _by_name(
+    name: str, now: list[Any], number: int | None, taken: set[Any]
+) -> int | None:
+    """Find a group in a loaded configuration that does not have its id."""
+    same_name = [
+        n
+        for n, g in enumerate(now)
+        if exists(g) and g.name == name and _uid(g) not in taken
+    ]
+    if number in same_name:
+        return number
+    return same_name[0] if len(same_name) == 1 else None
+
+
 def number_changes(previous: list[Any], now: list[Any]) -> dict[int, int | None]:
     """Map old to new numbers where they differ, deleted groups to ``None``."""
     place = {id(group): number for number, group in enumerate(now)}
-    # Loading a configuration replaces all group objects; then the name counts.
-    reloaded = not any(id(group) in place for group in previous)
+    place_of_uid = {_uid(g): n for n, g in enumerate(now) if exists(g) and _uid(g)}
+    reloaded = _is_reload(previous, now)
+    # These groups are known by their id. None of them is another one renamed.
+    taken = {_uid(group) for group in previous} - {None}
     changes: dict[int, int | None] = {}
     for number, group in enumerate(previous):
         if number == 0 or not exists(group):
             continue
-        new = place.get(id(group))
+        new = place.get(id(group), place_of_uid.get(_uid(group)))
         if new is None and reloaded:
-            same_name = [
-                n for n, g in enumerate(now) if exists(g) and g.name == group.name
-            ]
-            if number in same_name:
-                new = number
-            elif len(same_name) == 1:
-                new = same_name[0]
+            new = _by_name(group.name, now, number, taken)
         if new != number:
             changes[number] = new
     return changes
+
+
+@dataclass
+class _Step:
+    """One change of the group list, and what it does to the settings."""
+
+    previous: list[Any]
+    now: list[Any]
+    changes: dict[int, int | None] = field(init=False)
+    # name of the group -> what has lost it, what has it again
+    lost: dict[str, list[str]] = field(default_factory=dict)
+    back: dict[str, list[str]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.changes = number_changes(self.previous, self.now)
+
+    def _find(self, note: dict[str, Any]) -> int | None:
+        for number, group in enumerate(self.now):
+            if note.get("id") and exists(group) and _uid(group) == note["id"]:
+                return number
+        if _is_reload(self.previous, self.now):
+            return _by_name(note.get("name", ""), self.now, None, set())
+        return None
+
+    def follow(
+        self, value: Any, without: Any, note: dict[str, Any] | None, texts: tuple | None
+    ) -> tuple[Any, dict[str, Any] | None]:
+        """Return the new value of a setting and the group it has lost."""
+        number = group_number(value)
+        if number in self.changes:
+            new = self.changes[number]
+            if new is not None:
+                return new, None
+            group = self.previous[number]
+            if texts:
+                self.lost.setdefault(group.name, []).append(texts[0])
+            return without, {"id": _uid(group), "name": group.name}
+        if not note or str(value) != str(without):
+            # Nothing was lost, or the operator has chosen a group since.
+            return value, None
+        new = self._find(note)
+        if new is None:
+            return value, note
+        if texts:
+            self.back.setdefault(self.now[new].name, []).append(texts[1])
+        return new, None
 
 
 class GroupNumbers:
@@ -84,64 +172,44 @@ class GroupNumbers:
         """Compare the group list with the last one and move the settings along."""
         previous = self._known
         self._known = list(self._controller.group_repository.list())
-        changes = number_changes(previous, self._known)
-        if not changes:
-            return
-        # group number -> what has lost it
-        lost: dict[int, list[str]] = {}
-        self._follow_options(changes, lost)
+        step = _Step(previous, self._known)
+        self._follow_options(step)
         try:
-            self._follow_event_actions(changes, lost)
+            self._follow_event_actions(step)
         except Exception:
             logger.exception("RL: the event actions could not follow the groups")
             self._rhapi.ui.message_alert(
                 "RaceLink groups have new numbers, but the event actions could not"
                 " be updated. Check the groups they use."
             )
-        for number, effects in lost.items():
-            message = (
-                f"RaceLink group {previous[number].name} is gone: {', '.join(effects)}."
-            )
-            logger.warning(message)
-            self._rhapi.ui.message_notify(message)
+        for state, groups in (("gone", step.lost), ("back", step.back)):
+            for name, effects in groups.items():
+                message = f"RaceLink group {name} is {state}: {', '.join(effects)}."
+                logger.warning(message)
+                self._rhapi.ui.message_notify(message)
 
-    def _follow_options(
-        self, changes: dict[int, int | None], lost: dict[int, list[str]]
-    ) -> None:
-        for option, (without, meaning) in _OPTIONS.items():
-            number = group_number(self._rhapi.db.option(option, None))
-            if number not in changes:
-                continue
-            new = changes[number]
-            self._rhapi.db.option_set(option, without if new is None else new)
-            if new is None:
-                lost.setdefault(number, []).append(meaning)
+    def _follow_options(self, step: _Step) -> None:
+        notes = _notes(self._rhapi.db.option(LOST_GROUPS, None))
+        kept: dict[str, Any] = {}
+        for option, (without, *texts) in _OPTIONS.items():
+            value = self._rhapi.db.option(option, None)
+            new, note = step.follow(value, without, notes.get(option), tuple(texts))
+            if new != value:
+                self._rhapi.db.option_set(option, new)
+            if note:
+                kept[option] = note
+        if kept != notes:
+            self._rhapi.db.option_set(LOST_GROUPS, json.dumps(kept))
 
-    def _follow_event_actions(
-        self, changes: dict[int, int | None], lost: dict[int, list[str]]
-    ) -> None:
+    def _follow_event_actions(self, step: _Step) -> None:
         config = getattr(self._rhapi, "config", None)
         stored = config.get("USER", "actions") if config is not None else None
-        if not stored:
+        if not stored or not (step.changes or LOST_GROUPS in stored):
             return
         actions = json.loads(stored)
-        changed = False
         for action in actions:
-            effect = action.get("effect")
-            in_use = _ACTION_FIELD if effect == _ACTION_EFFECT else effect
-            # An action keeps the fields of the effects it had before.
-            for field in [name for name in action if _names_a_group(name)]:
-                number = group_number(action[field])
-                if number not in changes:
-                    continue
-                new = changes[number]
-                action[field] = NO_GROUP if new is None else str(new)
-                changed = True
-                if new is None and field == in_use:
-                    lost.setdefault(number, []).append(
-                        f'the event action for "{action.get("event")}" does nothing'
-                    )
-        if not changed:
+            _follow_event_action(action, step)
+        if actions == json.loads(stored):
             return
         value = json.dumps(actions)
         if config.set("USER", "actions", value) is False:
@@ -153,6 +221,39 @@ class GroupNumbers:
         )
         # An open settings page saves its whole list with the next edit.
         self._rhapi.ui.socket_broadcast("event_actions", {"actions": value})
+
+
+def _follow_event_action(action: dict[str, Any], step: _Step) -> None:
+    effect = action.get("effect")
+    in_use = _ACTION_FIELD if effect == _ACTION_EFFECT else effect
+    what = f'the event action for "{action.get("event")}"'
+    texts = (f"{what} does nothing", f"{what} uses it again")
+    notes = _notes(action.pop(LOST_GROUPS, None))
+    kept: dict[str, Any] = {}
+    # An action keeps the fields of the effects it had before.
+    for name in [name for name in action if _names_a_group(name)]:
+        value = action[name]
+        new, note = step.follow(
+            value, NO_GROUP, notes.get(name), texts if name == in_use else None
+        )
+        if new != value:
+            action[name] = str(new)
+        if note:
+            kept[name] = note
+    if kept:
+        action[LOST_GROUPS] = kept
+
+
+def _notes(stored: Any) -> dict[str, Any]:
+    """Read the lost groups; anything else than that counts as none."""
+    if isinstance(stored, str):
+        try:
+            stored = json.loads(stored)
+        except ValueError:
+            return {}
+    if not isinstance(stored, dict):
+        return {}
+    return {k: note for k, note in stored.items() if isinstance(note, dict)}
 
 
 def _names_a_group(field: str) -> bool:
