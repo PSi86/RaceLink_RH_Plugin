@@ -92,6 +92,10 @@ def _ensure_host_import_path() -> None:
 @contextmanager
 def _bootstrap_module_with_stubs() -> Any:
     saved_modules = dict(sys.modules)
+    # Other tests replace parts of the host; this one needs the real one.
+    for name in saved_modules:
+        if name.partition(".")[0] in ("racelink", "custom_plugins"):
+            del sys.modules[name]
     _ensure_host_import_path()
 
     eventmanager = types.ModuleType("eventmanager")

@@ -13,6 +13,8 @@ from .group_numbers import NO_GROUP, OPT_QUICKSET_GROUP, group_number
 
 logger = logging.getLogger(__name__)
 
+NOT_SENT = "its preset is gone or no gateway has sent it. The log says which."
+
 type ActionPayload = dict[str, Any]
 type RegisterArgs = dict[str, Any]
 type OptionMeta = dict[str, Any]
@@ -180,11 +182,34 @@ class RotorHazardActionsMixin:
             logger.exception("applyScene: runScene(%r) raised", scene_key)
             return
         ok = bool(getattr(result, "ok", False))
+        self._report_outcome(
+            f"scene {scene_key!r}",
+            ok=ok,
+            detail="" if ok else self._scene_error(result),
+        )
+
+    @staticmethod
+    def _scene_error(result: Any) -> str:
+        """Say why a scene failed: its first step that did."""
+        for number, step in enumerate(getattr(result, "actions", None) or [], 1):
+            if not getattr(step, "ok", True):
+                return f"step {number}: {getattr(step, 'error', None) or 'failed'}"
+        return str(getattr(result, "error", None) or "it failed")
+
+    def _report_outcome(self, what: str, *, ok: bool, detail: str = "") -> None:
+        """Tell the operator that ``what`` was not done.
+
+        Once, until it has worked again: these actions run by themselves, in a
+        race many times.
+        """
         if ok:
-            logger.debug("applyScene: scene %r ran ok", scene_key)
-        else:
-            err = getattr(result, "error", None) or "scene_failed"
-            logger.warning("applyScene: scene %r failed: %s", scene_key, err)
+            self._failing.discard(what)
+            return
+        message = f"RaceLink: {what} failed, {detail}"
+        logger.warning(message)
+        if what not in self._failing:
+            self._failing.add(what)
+            self.rhapi.ui.message_notify(message)
 
     # The ``wled_preset`` Specials function picks a classical WLED preset
     # id from the device's ``presets.json``. RotorHazard's race-side UI
@@ -489,13 +514,15 @@ class RotorHazardActionsMixin:
 
         logger.debug("RL: specialAction %s (%s)", fn_key, cap_key or "unknown")
         try:
-            comm_fn(
+            sent = comm_fn(
                 targetDevice=target_device,
                 targetGroup=target_group,
                 params=params,
             )
         except Exception:
             logger.exception("RL: specialAction failed: %s", fn_key)
+            return
+        self._report_outcome(f"action {fn_key}", ok=sent is not False, detail=NOT_SENT)
 
     def _find_special_function(
         self,
@@ -605,13 +632,7 @@ class RotorHazardActionsMixin:
             logger.warning("nodeSwitch: device not found: %r", device_addr)
             return
 
-        ok = self.controller.sendRlPresetById(
-            preset_id,
-            targetDevice=target_device,
-            brightness_override=brightness,
-        )
-        if not ok:
-            logger.warning("nodeSwitch: preset id=%r could not be applied", preset_id)
+        self._apply_preset_to_device(target_device, brightness, preset_id)
 
     def _apply_manual_device_action(self) -> None:
         """Apply the saved quickset values to a specific device."""
@@ -625,15 +646,19 @@ class RotorHazardActionsMixin:
 
         brightness = int(self.rhapi.db.option("rl_quickset_brightness", None))
         preset_id = int(self.rhapi.db.option("rl_quickset_preset", None))
+        self._apply_preset_to_device(target_device, brightness, preset_id)
+
+    def _apply_preset_to_device(
+        self, device: Any, brightness: int, preset_id: int
+    ) -> None:
         ok = self.controller.sendRlPresetById(
             preset_id,
-            targetDevice=target_device,
+            targetDevice=device,
             brightness_override=brightness,
         )
-        if not ok:
-            logger.warning(
-                "nodeSwitch(manual): preset id=%d could not be applied", preset_id
-            )
+        self._report_outcome(
+            f"preset {preset_id} for {device.name}", ok=ok, detail=NOT_SENT
+        )
 
     def groupSwitch(  # noqa: N802
         self,
@@ -676,8 +701,9 @@ class RotorHazardActionsMixin:
             targetGroup=group_id,
             brightness_override=brightness,
         )
-        if not ok:
-            logger.warning("groupSwitch: preset id=%r could not be applied", preset_id)
+        self._report_outcome(
+            f"preset {preset_id} for group {group_id}", ok=ok, detail=NOT_SENT
+        )
 
     def _report_no_group(self) -> None:
         """Tell the operator that an action has no group and did nothing."""
