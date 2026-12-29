@@ -9,7 +9,6 @@ from typing import Any
 
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
 from racelink.domain import (
-    RL_DeviceGroup,
     get_dev_type_info,
     get_specials_config,
     state_scope,
@@ -651,28 +650,19 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
             logger.exception("Unable to refresh RaceLink quickset UI")
 
     def discoveryAction(self, _args: Any = None) -> None:  # noqa: N802
-        """Discover devices and optionally create a new target group."""
-        group_selected = int(self.rhapi.db.option("rl_assignToGroup", None))
-        new_group_name = self.rhapi.db.option("rl_assignToNewGroup", None)
+        """Discover devices and put them into the chosen group or a new one.
 
-        if group_selected == 0:
-            new_group_name = self._build_new_group_name(new_group_name)
-            group_selected = len(self._groups())
-
-        num_found = self.controller.getDevices(
-            groupFilter=0,
-            addToGroup=group_selected,
-        )
-        if num_found <= 0 or group_selected != len(self._groups()):
+        The host does the rest: a group takes only devices of its network, a new
+        one is created when something was found, and the operator is told what
+        has become of every device.
+        """
+        group_selected = int(self.rhapi.db.option("rl_assignToGroup", None) or 0)
+        if group_selected:
+            self.controller.searchIntoGroup(group_selected)
             return
-
-        self.controller.group_repository.append(RL_DeviceGroup(new_group_name))
-        # Discovery affects the group list (we just added one) and, if nodes
-        # responded, the device membership too. Narrower than FULL so the
-        # static parts of the panels are not re-registered.
-        self.apply_scoped_update(
-            {state_scope.GROUPS, state_scope.DEVICE_MEMBERSHIP},
-            broadcast_panels=True,
+        configured_name = self.rhapi.db.option("rl_assignToNewGroup", None)
+        self.controller.searchIntoGroup(
+            None, self._build_new_group_name(configured_name)
         )
 
     def _build_new_group_name(self, configured_name: str | None) -> str:

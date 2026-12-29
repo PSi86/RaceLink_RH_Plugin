@@ -437,3 +437,26 @@ def test_second_sync_is_idempotent_for_static_quickbuttons() -> None:
     harness.adapter.sync_rotorhazard_ui(broadcast_panels=False)
     quickbutton_names = [key for _panel, key in harness.rhapi.ui.quickbuttons]
     assert quickbutton_names == []
+
+
+def test_discover_button_leaves_the_groups_to_the_host() -> None:
+    """The host knows the networks, creates groups, saves and reports."""
+    harness = _build_scope_harness()
+    search = harness.controller.searchIntoGroup = MagicMock(name="searchIntoGroup")
+    options: dict[str, Any] = {}
+    harness.rhapi.db.option = lambda key, default=None: options.get(key, default)
+    groups = len(harness.controller.group_repository.list())
+
+    options["rl_assignToGroup"] = "1"
+    harness.adapter.discoveryAction({"manual": True})
+    search.assert_called_once_with(1)
+
+    for value in ("0", None):
+        search.reset_mock()
+        options.update(rl_assignToGroup=value, rl_assignToNewGroup="Gate")
+        harness.adapter.discoveryAction()
+        ((group, name), _kwargs) = search.call_args
+        assert group is None
+        assert name.startswith("Gate 20")
+
+    assert len(harness.controller.group_repository.list()) == groups
