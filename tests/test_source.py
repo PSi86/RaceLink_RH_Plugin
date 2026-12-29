@@ -25,9 +25,9 @@ class RotorHazardSourceTests(unittest.TestCase):
         racelink_core_mod.EventSource = EventSource
         sys.modules["racelink.core"] = racelink_core_mod
 
-        source_path = Path(
-            "c:/Users/psima/Dev/RaceLink_RH_Plugin/"
-            "custom_plugins/racelink_rh_plugin/plugin/source.py"
+        source_path = (
+            Path(__file__).resolve().parents[1]
+            / "custom_plugins/racelink_rh_plugin/plugin/source.py"
         )
         module_name = "test_racelink_plugin_source"
         spec = importlib.util.spec_from_file_location(module_name, source_path)
@@ -94,6 +94,31 @@ class RotorHazardSourceTests(unittest.TestCase):
                 (2, "", "--"),
                 (3, "Bravo", "A4"),
             ],
+        )
+
+    def test_heat_slots_without_a_seat_are_skipped(self) -> None:
+        """RotorHazard gives the unused slots of a heat no seat."""
+        rhapi = types.SimpleNamespace(
+            race=types.SimpleNamespace(
+                heat=5,
+                slots=2,
+                frequencyset=types.SimpleNamespace(
+                    frequencies='{"b":["R","F"],"c":[1,2]}'
+                ),
+            ),
+            db=types.SimpleNamespace(
+                slots_by_heat=lambda _heat_id: [
+                    types.SimpleNamespace(node_index=None, pilot_id=None),
+                    types.SimpleNamespace(node_index=0, pilot_id=101),
+                    types.SimpleNamespace(node_index=None, pilot_id=None),
+                ],
+                pilot_by_id=lambda _pilot_id: types.SimpleNamespace(callsign="Alpha"),
+            ),
+        )
+        source = self.RotorHazardSource(controller=object(), rhapi=rhapi)
+
+        self.assertEqual(  # noqa: PT009
+            source.get_current_heat_slot_list(), [(0, "Alpha", "R1"), (1, "", "F2")]
         )
 
     def test_get_current_heat_slot_list_returns_empty_in_practice_mode(self) -> None:
