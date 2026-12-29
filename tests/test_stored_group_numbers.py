@@ -366,3 +366,19 @@ def test_group_action_and_quickset_without_a_group_send_nothing() -> None:
     rig.adapter.groupSwitch({"manual": True})
     rig.controller.sendRlPresetById.assert_not_called()
     assert len(rig.rhapi.ui.messages) == 2
+
+
+@pytest.mark.parametrize("racing", [True, False])
+def test_no_other_configuration_is_imported_during_a_race(*, racing: bool) -> None:
+    """The import goes past the web page, which refuses it as well."""
+    rig = _ActionsRig(rl_device_config="before")
+    rig.controller.race_active = lambda: racing
+    rig.controller.load_from_db = MagicMock()
+    source = json.dumps({"rl_devices": [{"addr": "3C84279EBFE4", "groupId": 2}]})
+    done = rig.adapter.rl_import_json(
+        None, rig.rhapi, source, {"rl_import_devices": True}
+    )
+    assert done is not racing
+    assert (rig.rhapi.db.options["rl_device_config"] == "before") is racing
+    assert rig.controller.load_from_db.called is not racing
+    assert any("race is running" in m for m in rig.rhapi.ui.messages) is racing

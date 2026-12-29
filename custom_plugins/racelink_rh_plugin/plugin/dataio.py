@@ -148,6 +148,16 @@ class RotorHazardDataIOMixin:
         if not source:
             return False
 
+        # Another configuration in the middle of a race moves devices to other
+        # groups. The web page refuses it too. A host before 0.1.10 cannot tell.
+        race_active = getattr(self.controller, "race_active", None)
+        if race_active is not None and race_active():
+            rhapi.ui.message_notify(
+                "RaceLink: nothing imported, a race is running. "
+                "This is possible again when it has been stopped."
+            )
+            return False
+
         try:
             data = json.loads(source)
         except Exception:
