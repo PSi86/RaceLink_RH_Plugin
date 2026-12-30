@@ -84,7 +84,9 @@ jobs:
       - name: Run the tests with the oldest Python and the RaceLink_Host of this release
         env:
           PYTHONDONTWRITEBYTECODE: "1"
-        run: uv run --isolated --python 3.10 pytest -p no:cacheprovider
+        run: |
+          uv lock
+          uv run --isolated --python 3.10 pytest -p no:cacheprovider
 
       - name: Bump plugin manifest version
         id: manifest_version
