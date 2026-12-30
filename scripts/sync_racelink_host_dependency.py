@@ -78,8 +78,8 @@ def _parse_args() -> argparse.Namespace:
         "--host-version",
         default="",
         help=(
-            "Optional explicit host version override "
-            "used for rendering generated files."
+            "Optional explicit host version. It becomes the development "
+            "baseline in build/deps.json and is used for the generated files."
         ),
     )
     parser.add_argument(
@@ -96,8 +96,8 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _load_dependency(deps_path: Path = DEPS_PATH) -> HostDependency:
-    raw = json.loads(deps_path.read_text(encoding="utf-8"))
+def _load_dependency() -> HostDependency:
+    raw = json.loads(DEPS_PATH.read_text(encoding="utf-8"))
     host = raw["racelink_host"]
     return HostDependency(
         package_name=str(host["package_name"]),
@@ -112,6 +112,12 @@ def _with_version(host: HostDependency, version: str) -> HostDependency:
         github_repository=host.github_repository,
         version=str(version),
     )
+
+
+def _render_deps(host: HostDependency) -> str:
+    deps = json.loads(DEPS_PATH.read_text(encoding="utf-8"))
+    deps["racelink_host"]["development_version"] = host.version
+    return json.dumps(deps, indent=2) + "\n"
 
 
 def _render_pyproject(host: HostDependency) -> str:
@@ -140,6 +146,9 @@ def sync_generated_files(host: HostDependency, *, write: bool) -> list[str]:
     """Sync all generated files and return the changed file paths."""
     changed: list[str] = []
     sync_steps = (
+        # With a version of its own the baseline moves too. Otherwise the check
+        # without one, as it runs on every push, fails after each release.
+        (DEPS_PATH, _render_deps),
         (PYPROJECT_PATH, _render_pyproject),
         (MANIFEST_PATH, _render_manifest),
         (README_PATH, _render_readme),
