@@ -149,7 +149,7 @@ class RotorHazardDataIOMixin:
             return False
 
         # Another configuration in the middle of a race moves devices to other
-        # groups. The web page refuses it too. A host before 0.1.10 cannot tell.
+        # groups. The web page refuses it too. A host before 1.0.0 cannot tell.
         race_active = getattr(self.controller, "race_active", None)
         if race_active is not None and race_active():
             rhapi.ui.message_notify(
