@@ -522,7 +522,14 @@ class RotorHazardActionsMixin:
         except Exception:
             logger.exception("RL: specialAction failed: %s", fn_key)
             return
-        self._report_outcome(f"action {fn_key}", ok=sent is not False, detail=NOT_SENT)
+        # Start block control returns its details: none without a gateway, and
+        # ``problem`` when a start block did not confirm.
+        problem = sent.get("problem") if isinstance(sent, dict) else None
+        self._report_outcome(
+            f"action {fn_key}",
+            ok=sent not in (False, {}) and not problem,
+            detail=problem or NOT_SENT,
+        )
 
     def _find_special_function(
         self,
