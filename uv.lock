@@ -392,14 +392,14 @@ wheels = [
 
 [[package]]
 name = "racelink-host"
-version = "0.1.9"
-source = { url = "https://github.com/PSi86/RaceLink_Host/releases/download/v0.1.9/racelink_host-0.1.9-py3-none-any.whl" }
+version = "1.0.0"
+source = { url = "https://github.com/PSi86/RaceLink_Host/releases/download/v1.0.0/racelink_host-1.0.0-py3-none-any.whl" }
 dependencies = [
     { name = "flask" },
     { name = "pyserial" },
 ]
 wheels = [
-    { url = "https://github.com/PSi86/RaceLink_Host/releases/download/v0.1.9/racelink_host-0.1.9-py3-none-any.whl", hash = "sha256:e793c1f3a97fc19f6b39726835076c68d23ecb17861b2cd256894c8faee3af02" },
+    { url = "https://github.com/PSi86/RaceLink_Host/releases/download/v1.0.0/racelink_host-1.0.0-py3-none-any.whl", hash = "sha256:28e55dd62f8803e8d8ca4c76c0bc01ca3b7034e46605341dc8f8283537caa5cf" },
 ]
 
 [package.metadata]
@@ -425,7 +425,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "racelink-host", url = "https://github.com/PSi86/RaceLink_Host/releases/download/v0.1.9/racelink_host-0.1.9-py3-none-any.whl" }]
+requires-dist = [{ name = "racelink-host", url = "https://github.com/PSi86/RaceLink_Host/releases/download/v1.0.0/racelink_host-1.0.0-py3-none-any.whl" }]
 
 [package.metadata.requires-dev]
 dev = [
