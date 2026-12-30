@@ -10,6 +10,6 @@
   "version": "1.0.0",
   "zip_filename": "racelink_rh_plugin_offline.zip",
   "dependencies": [
-    "git+https://github.com/PSi86/RaceLink_Host.git@v1.0.0"
+    "git+https://github.com/PSi86/RaceLink_Host.git@v1.0.1"
   ]
 }
