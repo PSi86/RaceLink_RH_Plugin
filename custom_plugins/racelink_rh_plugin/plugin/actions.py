@@ -15,11 +15,11 @@ logger = logging.getLogger(__name__)
 
 NOT_SENT = "its preset is gone or no gateway has sent it. The log says which."
 
-type ActionPayload = dict[str, Any]
-type RegisterArgs = dict[str, Any]
-type OptionMeta = dict[str, Any]
-type SelectOptions = list[UIFieldSelectOption]
-type UIFields = list[UIField]
+ActionPayload = dict[str, Any]
+RegisterArgs = dict[str, Any]
+OptionMeta = dict[str, Any]
+SelectOptions = list[UIFieldSelectOption]
+UIFields = list[UIField]
 
 
 class RotorHazardActionsMixin:
@@ -460,7 +460,7 @@ class RotorHazardActionsMixin:
             try:
                 if int(option.value) == int(default_value):
                     return option.value
-            except Exception:
+            except Exception:  # noqa: PERF203 - a handful of options
                 if str(option.value) == str(default_value):
                     return option.value
         return default_select

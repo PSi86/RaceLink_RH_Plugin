@@ -53,6 +53,13 @@ uv run pre-commit install
 uv run pre-commit run --all-files      # full check
 ```
 
+The plugin has to run with every Python that RotorHazard runs with, from 3.10 on. Run the tests with the oldest one too:
+
+```bash
+uv run pytest
+uv run --isolated --python 3.10 pytest
+```
+
 ## RHFest validation
 
 RHFest v4 runs without Docker. The pre-commit hook uses an installed Python 3.13 interpreter. Run it from the repository root:

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
@@ -21,7 +21,7 @@ from .track_effects import TrackEffects
 
 logger = logging.getLogger(__name__)
 
-type DeviceOptionMap = dict[str, list[UIFieldSelectOption]]
+DeviceOptionMap = dict[str, list[UIFieldSelectOption]]
 
 
 class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
@@ -668,7 +668,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
     def _build_new_group_name(self, configured_name: str | None) -> str:
         """Build a timestamped group name for discovery-created groups."""
         base_name = configured_name or "New Group"
-        timestamp = datetime.now(tz=UTC).strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
         return f"{base_name} {timestamp}"
 
     def get_current_heat_slot_list(self) -> list[tuple[int, str, str]]:

@@ -13,9 +13,9 @@ from RHUI import UIField, UIFieldType
 
 logger = logging.getLogger(__name__)
 
-type ExportPayload = dict[str, str]
-type JSONPayload = dict[str, Any]
-type RegisterArgs = dict[str, Any]
+ExportPayload = dict[str, str]
+JSONPayload = dict[str, Any]
+RegisterArgs = dict[str, Any]
 
 
 class RotorHazardDataIOMixin:

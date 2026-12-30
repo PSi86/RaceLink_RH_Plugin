@@ -3,18 +3,19 @@ name = "racelink_rh_plugin"
 version = "0.1.0"
 description = "RaceLink Adapter Plugin for RotorHazard."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.10"  # the oldest Python that RotorHazard runs with
 dependencies = ["racelink-host @ https://github.com/PSi86/RaceLink_Host/releases/download/v0.1.9/racelink_host-0.1.9-py3-none-any.whl"]
 
 [dependency-groups]
 dev = [
   "pre-commit==4.5.1",
   "pre-commit-hooks==6.0.0",
+  "pytest>=8,<10",
   "ruff==0.15.10",
 ]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py310"
 lint.select = ["ALL"]
 lint.ignore = [
   "ARG001",  # Unused function arguments

@@ -8,7 +8,7 @@ from typing import Any
 from racelink.core import EventSource
 from RHRace import RaceStatus
 
-type HeatSlot = tuple[int, str, str]
+HeatSlot = tuple[int, str, str]
 
 
 class RotorHazardSource(EventSource):

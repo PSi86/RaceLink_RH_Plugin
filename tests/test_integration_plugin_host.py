@@ -15,8 +15,8 @@ from unittest.mock import Mock
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST_ROOT = PLUGIN_ROOT.parent / "RaceLink_Host"
 
-type EventHandler = Any
-type HandlerMap = dict[str, dict[str, EventHandler]]
+EventHandler = Any
+HandlerMap = dict[str, dict[str, EventHandler]]
 
 
 class _FakeDb:
