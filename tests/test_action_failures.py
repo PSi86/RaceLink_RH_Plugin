@@ -63,30 +63,10 @@ def test_a_preset_that_was_not_sent(run: str, action: dict[str, Any]) -> None:
 
 
 def test_a_special_action_that_was_not_sent() -> None:
-    """Start block control returns its details, and none without a gateway."""
+    """The start blocks are in test_event_actions."""
     rig = _ActionsRig()
     rig.controller.sendRlPreset = MagicMock(return_value=False)
-    rig.controller.sendStartblockControl = MagicMock(return_value={})
-    for key in ("rl_preset", "startblock_control"):
-        rig.adapter.specialAction({f"rl_special_{key}_group": "2"}, key, "group")
-    preset, start_block = rig.rhapi.ui.messages
-    assert "rl_preset" in preset
-    assert "startblock_control" in start_block
-
-
-def test_a_start_block_that_did_not_confirm() -> None:
-    """Its slot is named. A host that does not report it yet counts as fine."""
-    rig = _ActionsRig()
-    missed = "no confirmation from the start block for slot 1"
-    rig.controller.sendStartblockControl = MagicMock(
-        side_effect=[
-            {"sent": [{}], "problem": None},
-            {"sent": [{}]},
-            {"sent": [{}], "problem": missed},
-        ]
-    )
-    key = "startblock_control"
-    for _ in range(3):
-        rig.adapter.specialAction({f"rl_special_{key}_group": "2"}, key, "group")
+    action = {"rl_special_rl_preset_group": "2"}
+    rig.adapter.specialAction(action, "rl_preset", "group")
     (message,) = rig.rhapi.ui.messages
-    assert message == f"RaceLink: action {key} failed, {missed}"
+    assert "rl_preset" in message

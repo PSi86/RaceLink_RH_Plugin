@@ -63,8 +63,10 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         self._settings_panel_bootstrapped = False
         self._quickset_panel_bootstrapped = False
         self.track_effects: TrackEffects | None = None
-        # Actions whose last run failed, see ``_report_outcome``.
-        self._failing: set[str] = set()
+        # What the operator has been told, see ``_report_outcome``: the reasons
+        # for each action that failed, and the start blocks that are silent.
+        self._failing: dict[str, set[str]] = {}
+        self._silent_start_blocks: set[str] = set()
         self._group_numbers = GroupNumbers(controller, rhapi)
 
     def enable_track_effects(self, service: Any) -> TrackEffects:

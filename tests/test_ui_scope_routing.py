@@ -96,6 +96,7 @@ def _install_rhui_stub() -> None:
                 self.label = label
                 self.field_type = field_type
                 self.kwargs = kwargs
+                self.value = kwargs.get("value")
 
         class UIFieldSelectOption:
             def __init__(self, value: Any, label: str) -> None:

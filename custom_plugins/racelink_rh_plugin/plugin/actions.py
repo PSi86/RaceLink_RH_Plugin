@@ -3,23 +3,38 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from EventActions import ActionEffect
 from racelink.domain import get_specials_config
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
 
-from .group_numbers import NO_GROUP, OPT_QUICKSET_GROUP, group_number
+from .group_numbers import OPT_QUICKSET_GROUP, group_number
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 logger = logging.getLogger(__name__)
 
 NOT_SENT = "its preset is gone or no gateway has sent it. The log says which."
+START_BLOCK_CONTROL = "startblock_control"
+ALL_START_BLOCKS = 255
 
 ActionPayload = dict[str, Any]
 RegisterArgs = dict[str, Any]
 OptionMeta = dict[str, Any]
 SelectOptions = list[UIFieldSelectOption]
 UIFields = list[UIField]
+
+
+def _not_confirmed(blocks: Iterable[dict[str, Any]]) -> str:
+    """Say which start blocks have not confirmed which slots."""
+    named = [
+        f"{block['name']} (slot{'s' if len(block['slots']) > 1 else ''}"
+        f" {', '.join(map(str, block['slots']))})"
+        for block in blocks
+    ]
+    return f"RaceLink: the pilots are not confirmed by start block {', '.join(named)}."
 
 
 class RotorHazardActionsMixin:
@@ -41,6 +56,26 @@ class RotorHazardActionsMixin:
         self._register_default_group_action()
         self._register_scene_action()
         self._register_special_actions()
+
+    def _register_action(
+        self,
+        label: str,
+        run: Callable[[ActionPayload, Any], None],
+        fields: UIFields,
+        name: str,
+    ) -> None:
+        """Register an action that does what RotorHazard's page shows.
+
+        The page shows the preset value of a field until somebody changes it,
+        but only then RotorHazard saves the field with the action.
+        """
+        shown = {field.name: field.value for field in fields}
+
+        def _run(action: ActionPayload, args: Any = None) -> None:
+            unsaved = {k: value for k, value in shown.items() if not action.get(k)}
+            run({**action, **unsaved}, args)
+
+        self.controller.action_reg_fn(ActionEffect(label, _run, fields, name=name))
 
     def _register_default_group_action(self) -> None:
         """Register the default group control action.
@@ -82,13 +117,7 @@ class RotorHazardActionsMixin:
                 value=70,
             ),
         ]
-        effect = ActionEffect(
-            "RaceLink Action",
-            self.groupSwitch,
-            fields,
-            name="gcaction",
-        )
-        self.controller.action_reg_fn(effect)
+        self._register_action("RaceLink Action", self.groupSwitch, fields, "gcaction")
 
     def _rl_preset_options_for_action(self) -> list[UIFieldSelectOption]:
         """Build select-options for the group ActionEffect from the RL preset store.
@@ -138,13 +167,9 @@ class RotorHazardActionsMixin:
                 value=default_scene,
             ),
         ]
-        effect = ActionEffect(
-            "RaceLink Scene",
-            self.applyScene,
-            fields,
-            name="rl_scene_action",
+        self._register_action(
+            "RaceLink Scene", self.applyScene, fields, "rl_scene_action"
         )
-        self.controller.action_reg_fn(effect)
 
     def _scene_options_for_action(self) -> list[UIFieldSelectOption]:
         """Pull the scene list for the action's scene-picker SELECT.
@@ -199,17 +224,44 @@ class RotorHazardActionsMixin:
     def _report_outcome(self, what: str, *, ok: bool, detail: str = "") -> None:
         """Tell the operator that ``what`` was not done.
 
-        Once, until it has worked again: these actions run by themselves, in a
-        race many times.
+        Once for each reason, until it has worked again: these actions run by
+        themselves, in a race many times.
         """
         if ok:
-            self._failing.discard(what)
+            self._failing.pop(what, None)
             return
         message = f"RaceLink: {what} failed, {detail}"
         logger.warning(message)
-        if what not in self._failing:
-            self._failing.add(what)
+        shown = self._failing.setdefault(what, set())
+        if detail not in shown:
+            shown.add(detail)
             self.rhapi.ui.message_notify(message)
+
+    def _report_start_blocks(self, result: dict[str, Any]) -> None:
+        """Name the start blocks that have not confirmed the pilots.
+
+        Each of them once, until it has confirmed again. That does not depend on
+        the others: one that is off all day must not hide the next one.
+        """
+        missed = {block["device"]: block for block in result.get("unconfirmed") or ()}
+        problem = None if missed else result.get("problem")
+        self._report_outcome(
+            "start block control",
+            ok=bool(result) and not problem,
+            detail=problem or "no gateway has sent it.",
+        )
+        asked = {block["device"] for block in result.get("devices") or ()}
+        self._silent_start_blocks -= asked - missed.keys()
+        if not missed:
+            return
+        logger.warning(_not_confirmed(missed.values()))
+        new = missed.keys() - self._silent_start_blocks
+        if new:
+            self._silent_start_blocks |= new
+            self.rhapi.ui.message_notify(
+                f"{_not_confirmed(b for addr, b in missed.items() if addr in new)}"
+                " Is it switched on and in reach? Shown once, until it confirms again."
+            )
 
     # The ``wled_preset`` Specials function picks a classical WLED preset
     # id from the device's ``presets.json``. RotorHazard's race-side UI
@@ -315,11 +367,7 @@ class RotorHazardActionsMixin:
         options_by_key: dict[str, OptionMeta],
         mode: str,
     ) -> None:
-        """Register a single special-action handler.
-
-        Builds an RH ``ActionEffect`` (RotorHazard's API class) — the ``effect`` local
-        below is RH terminology, not a WLED effect.
-        """
+        """Register a single special-action handler."""
         fields = self._build_special_fields(
             cap_key=cap_key,
             fn_key=str(action_meta["fn_key"]),
@@ -334,13 +382,12 @@ class RotorHazardActionsMixin:
         cap_label = str(action_meta["cap_label"])
         fn_label = str(action_meta["fn_label"])
         label_prefix = cap_label if fn_label == cap_label else fn_label
-        effect = ActionEffect(
+        self._register_action(
             f"{label_prefix} by {target_suffix}",
             self._make_special_action_handler(str(action_meta["fn_key"]), mode),
             fields,
-            name=f"rl_special_{action_meta['fn_key']}_{mode}",
+            f"rl_special_{action_meta['fn_key']}_{mode}",
         )
-        self.controller.action_reg_fn(effect)
 
     def _build_special_fields(
         self,
@@ -399,6 +446,11 @@ class RotorHazardActionsMixin:
         )["groups"]
         if not options:
             return None
+        if fn_key == START_BLOCK_CONTROL:
+            options = [
+                UIFieldSelectOption(ALL_START_BLOCKS, "All start blocks"),
+                *options,
+            ]
         return UIField(
             f"rl_special_{fn_key}_group",
             "Group",
@@ -499,18 +551,20 @@ class RotorHazardActionsMixin:
             logger.warning("specialAction: comm function missing: %s", comm_name)
             return
 
-        if mode == "group" and action.get(f"rl_special_{fn_key}_group") == NO_GROUP:
-            # Not the same as a field that was never set: without any target
-            # the start block control goes to all start blocks.
-            self._report_no_group()
-            return
-
         params = self._collect_special_params(action, fn_key, fn_info)
         target_device, target_group = self._resolve_special_target(
             action=action,
             fn_key=fn_key,
             mode=mode,
         )
+        # Without a target the start block control would go to all start blocks.
+        if mode == "group" and target_group is None:
+            self._report_no_group()
+            return
+        if mode == "device" and target_device is None:
+            addr = action.get(f"rl_special_{fn_key}_device")
+            self._report_not_sent(f"device {addr} is not known")
+            return
 
         logger.debug("RL: specialAction %s (%s)", fn_key, cap_key or "unknown")
         try:
@@ -522,14 +576,10 @@ class RotorHazardActionsMixin:
         except Exception:
             logger.exception("RL: specialAction failed: %s", fn_key)
             return
-        # Start block control returns its details: none without a gateway, and
-        # ``problem`` when a start block did not confirm.
-        problem = sent.get("problem") if isinstance(sent, dict) else None
-        self._report_outcome(
-            f"action {fn_key}",
-            ok=sent not in (False, {}) and not problem,
-            detail=problem or NOT_SENT,
-        )
+        if fn_key == START_BLOCK_CONTROL:
+            self._report_start_blocks(sent)
+        else:
+            self._report_outcome(f"action {fn_key}", ok=bool(sent), detail=NOT_SENT)
 
     def _find_special_function(
         self,
@@ -580,27 +630,6 @@ class RotorHazardActionsMixin:
         except Exception:
             return value
 
-    def _resolve_preset_id(self, action: ActionPayload, *, where: str) -> int | None:
-        """Read ``rl_action_preset`` from a persisted RH action dict.
-
-        Returns ``None`` and logs a remediation hint when the key is missing.
-        Action bindings created before the ``rl_action_effect`` →
-        ``rl_action_preset`` rename (commit fc0f36f) carry the old key, and
-        RotorHazard stores the dict verbatim — the operator must re-bind the
-        event action in the RH UI for the new key to land in the DB.
-        """
-        preset_raw = action.get("rl_action_preset")
-        if preset_raw is None:
-            logger.warning(
-                "%s: stored action is missing 'rl_action_preset' — likely a "
-                "stale RH event-action bound before the rl_action_effect → "
-                "rl_action_preset rename. Re-bind the event action in the "
-                "RotorHazard UI.",
-                where,
-            )
-            return None
-        return int(preset_raw)
-
     def nodeSwitch(  # noqa: N802
         self,
         action: ActionPayload,
@@ -613,13 +642,10 @@ class RotorHazardActionsMixin:
         and sends ``OPC_CONTROL_ADV`` with the persisted parameter snapshot.
         """
         if "rl_action_device" in action:
-            preset_id = self._resolve_preset_id(action, where="nodeSwitch")
-            if preset_id is None:
-                return
             self._apply_device_action(
                 device_addr=str(action["rl_action_device"]),
                 brightness=int(action.get("rl_action_brightness", 70)),
-                preset_id=preset_id,
+                preset_id=int(action["rl_action_preset"]),
             )
 
         if "manual" in action:
@@ -674,14 +700,11 @@ class RotorHazardActionsMixin:
     ) -> None:
         """Apply a group action or quickset action."""
         if "rl_action_group" in action:
-            preset_id = self._resolve_preset_id(action, where="groupSwitch")
-            if preset_id is None:
-                return
             logger.debug("Action triggered")
             self._send_group_action(
                 group_id=group_number(action["rl_action_group"]),
                 brightness=int(action.get("rl_action_brightness", 70)),
-                preset_id=preset_id,
+                preset_id=int(action["rl_action_preset"]),
             )
 
         if "manual" in action:
@@ -714,6 +737,9 @@ class RotorHazardActionsMixin:
 
     def _report_no_group(self) -> None:
         """Tell the operator that an action has no group and did nothing."""
-        message = "RaceLink: no group chosen, nothing was sent."
+        self._report_not_sent("no group chosen")
+
+    def _report_not_sent(self, why: str) -> None:
+        message = f"RaceLink: {why}, nothing was sent."
         logger.warning(message)
         self.rhapi.ui.message_notify(message)
