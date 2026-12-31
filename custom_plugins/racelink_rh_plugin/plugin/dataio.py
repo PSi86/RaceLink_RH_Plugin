@@ -8,6 +8,7 @@ from typing import Any
 
 from data_export import DataExporter
 from data_import import DataImporter
+from racelink.domain import RL_DEV_TYPE_INFO
 from racelink.state.persistence import dump_records
 from RHUI import UIField, UIFieldType
 
@@ -71,9 +72,7 @@ class RotorHazardDataIOMixin:
             "help/rl_devices": ["Device List of known devices"],
             "help/rl_devices/addr": ["MAC of the device without ':' as separator"],
             "help/rl_devices/dev_type": [
-                "GATEWAY_REV1:1, NODE_WLED_REV1:10, NODE_WLED_REV3:11, "
-                "NODE_WLED_REV4:12, NODE_WLED_REV5:13, NODE_WLED_ETH_GLEDOPTO:14, "
-                "NODE_WLED_STARTBLOCK_REV3:50, NODE_WLED_STARTBLOCK_HWP:51"
+                ", ".join(f"{info['name']}: {number}" for number, info in RL_DEV_TYPE_INFO.items())
             ],
             "help/rl_devices/name": ["UI: shown name of a device"],
             "help/rl_devices/groupId": [
@@ -113,7 +112,7 @@ class RotorHazardDataIOMixin:
                 {
                     "addr": "3C84279EBFE4",
                     "dev_type": 10,
-                    "name": "WLED 3C84279EBFE4",
+                    "name": "RL Node 3C84279EBFE4",
                     "groupId": 0,
                     "flags": 1,
                     "presetId": 1,
