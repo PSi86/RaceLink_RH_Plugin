@@ -469,3 +469,14 @@ def test_discover_button_leaves_the_groups_to_the_host() -> None:
         assert name.startswith("Gate 20")
 
     assert len(harness.controller.group_repository.list()) == groups
+
+
+def test_a_node_that_works_as_a_start_block_is_offered_as_one() -> None:
+    """Whether it does is a setting of the node, the type names only its board."""
+    harness = _build_scope_harness()
+    node, block = _FakeDevice("AA02", "Gate", 12), _FakeDevice("AA03", "Start", 12, 2)
+    old = _FakeDevice("AA04", "Old start block", 50, 3)
+    block.startblock = True
+    harness.controller.device_repository = _FakeRepo([node, block, old])
+    offered = harness.adapter.rl_createUiDevList(capabilities=["STARTBLOCK"])
+    assert [option.value for option in offered["devices"]] == ["AA03", "AA04"]

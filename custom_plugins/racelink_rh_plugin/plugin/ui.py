@@ -9,7 +9,7 @@ from typing import Any
 
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
 from racelink.domain import (
-    get_dev_type_info,
+    get_device_info,
     get_specials_config,
     state_scope,
 )
@@ -449,10 +449,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         ):
             return False
         if capability_set:
-            caps = set(
-                get_dev_type_info(getattr(device, "dev_type", 0)).get("caps", [])
-            )
-            if not capability_set.issubset(caps):
+            if not capability_set.issubset(get_device_info(device)["caps"]):
                 return False
         return True
 
