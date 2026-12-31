@@ -1,5 +1,5 @@
 {
-  "name": "RaceLink_RH_Plugin",
+  "name": "RaceLink",
   "domain": "racelink_rh_plugin",
   "description": "Control the RaceLink System from RotorHazard.",
   "documentation_uri": "https://racelink.dev",
