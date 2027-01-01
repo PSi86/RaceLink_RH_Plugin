@@ -490,9 +490,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
     # ``All Devices (Broadcast)`` is the post-2026-05-01 label; ``All WLED
     # Nodes`` is the legacy label that older user backups still carry. We
     # recognise both so an imported legacy backup keeps offering the
-    # broadcast option in the dropdown until the operator re-saves it
-    # (re-save writes the canonical new name from
-    # ``rl_groups_backup``-template in dataio.py).
+    # broadcast option in the dropdown.
     _ALL_DEVICES_BROADCAST_GROUP_NAMES = (
         "All Devices (Broadcast)",
         "All WLED Nodes",
