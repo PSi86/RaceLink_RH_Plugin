@@ -194,3 +194,35 @@ def test_bootstrap_propagates_host_api_contract() -> None:
 
         assert plugin.controller is not None
         plugin.shutdown()
+
+
+def test_rotorhazard_gets_a_menu_entry_for_the_page() -> None:
+    """RotorHazard 4.6 loads the script on every page, and the link is right."""
+    with _bootstrap_module_with_stubs() as bootstrap:
+        rhapi = _FakeRhApi()
+        scripts: list[tuple[str, str]] = []
+        rhapi.ui.register_script = lambda page, url: scripts.append((page, url))
+        plugin = bootstrap.initialize(rhapi)
+        prefix = importlib.import_module("racelink.web.blueprint").DEFAULT_URL_PREFIX
+
+        ((page, url),) = scripts
+        assert page == "*"
+        app = importlib.import_module("flask").Flask(__name__)
+        for blueprint in rhapi.ui.blueprints:
+            app.register_blueprint(blueprint)
+        with app.test_client().get(url) as answer:
+            assert answer.status_code == 200
+            assert "javascript" in answer.content_type
+            assert f'href="{prefix}/" target="_blank"' in answer.get_data(as_text=True)
+        plugin.shutdown()
+
+
+def test_an_older_rotorhazard_has_no_menu_entry() -> None:
+    """Before 4.6 a plugin cannot load a script, everything else works."""
+    with _bootstrap_module_with_stubs() as bootstrap:
+        rhapi = _FakeRhApi()
+        plugin = bootstrap.initialize(rhapi)
+        names = [blueprint.name for blueprint in rhapi.ui.blueprints]
+        assert names
+        assert "racelink_rh_plugin" not in names
+        plugin.shutdown()

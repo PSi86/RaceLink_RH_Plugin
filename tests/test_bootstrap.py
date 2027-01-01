@@ -132,7 +132,7 @@ class BootstrapTests(unittest.TestCase):
     def test_initialize_registers_event_source_on_rhapi(self) -> None:
         """Expose the adapter source through the host API event-source slot."""
         events = types.SimpleNamespace(on=Mock(name="events.on"))
-        rhapi = types.SimpleNamespace(events=events)
+        rhapi = types.SimpleNamespace(events=events, ui=types.SimpleNamespace())
 
         self.bootstrap.initialize(rhapi)
 

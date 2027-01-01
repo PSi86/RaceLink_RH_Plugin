@@ -230,6 +230,11 @@ class _FakeUi:
         self.panels: list[str] = []
         self.quickbuttons: list[tuple[str, str]] = []
         self.broadcasts: list[str] = []
+        self.markdowns: list[tuple[str, str]] = []
+
+    def register_markdown(self, panel: str, key: str, text: str) -> None:
+        del key
+        self.markdowns.append((panel, text))
 
     def register_panel(self, key: str, label: str, context: str) -> None:
         del label, context
@@ -303,6 +308,28 @@ def _build_scope_harness() -> _ScopeHarness:
     )
 
 
+def test_both_panels_lead_to_the_page_of_racelink() -> None:
+    """The links come once, in a new tab, because the page has no way back."""
+    harness = _build_scope_harness()
+    harness.adapter.sync_rotorhazard_ui(broadcast_panels=False)
+
+    links = harness.rhapi.ui.markdowns
+    assert [panel for panel, _text in links] == ["rl_settings", "rl_quickset"]
+    for _panel, text in links:
+        assert 'href="/racelink/" target="_blank"' in text
+
+
+def test_the_settings_offer_only_fields_that_do_something() -> None:
+    """Devices and groups are no longer stored in options of their own."""
+    ui_module = _import_adapter()
+    rhapi = _FakeRhApi()
+    controller = _FakeController([], [_FakeGroup("Pilots")])
+    ui_module.RotorHazardUIAdapter(controller, rhapi).register_settings()
+
+    fields = [name for name, panel in rhapi.fields.registered if panel == "rl_settings"]
+    assert fields == ["rl_assignToNewGroup", "rl_assignToGroup"]
+
+
 def test_device_specials_scope_is_noop() -> None:
     """Startblock slot writes must not re-register any RH UI element."""
     harness = _build_scope_harness()
@@ -338,8 +365,6 @@ def test_groups_scope_refreshes_group_bound_fields_only() -> None:
     names = harness.registered_field_names()
     assert "rl_assignToGroup" in names
     assert "rl_quickset_group" in names
-    assert "rl_device_config" not in names
-    assert "rl_groups_config" not in names
     assert "rl_assignToNewGroup" not in names
     assert "rl_quickset_brightness" not in names
     assert harness.rhapi.ui.quickbuttons == []
@@ -401,8 +426,6 @@ def test_full_scope_reregisters_only_dynamic_after_bootstrap() -> None:
     )
 
     names = set(harness.registered_field_names())
-    assert "rl_device_config" not in names
-    assert "rl_groups_config" not in names
     assert "rl_assignToNewGroup" not in names
     assert "rl_quickset_brightness" not in names
     assert "rl_assignToGroup" in names

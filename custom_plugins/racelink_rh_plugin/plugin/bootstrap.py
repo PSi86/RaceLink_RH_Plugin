@@ -12,6 +12,7 @@ from eventmanager import Evt
 from racelink.controller import RaceLink_Host
 from racelink.domain import state_scope
 
+from .page_link import add_to_menu
 from .ui import RotorHazardUIAdapter
 
 logger = logging.getLogger(__name__)
@@ -215,6 +216,8 @@ def initialize(rhapi: Any) -> RaceLinkPlugin:
         RL_DeviceGroup=rl_device_group,
         logger=logger,
     )
+
+    add_to_menu(rhapi)
 
     rhapi.events.on(Evt.DATA_IMPORT_INITIALIZE, rh_adapter.register_rl_dataimporter)
     rhapi.events.on(Evt.DATA_EXPORT_INITIALIZE, rh_adapter.register_rl_dataexporter)

@@ -16,6 +16,7 @@ from racelink.domain import (
 from .actions import RotorHazardActionsMixin
 from .dataio import RotorHazardDataIOMixin
 from .group_numbers import NO_GROUP, GroupNumbers, exists
+from .page_link import PANEL_LINK
 from .source import RotorHazardSource
 from .track_effects import TrackEffects
 
@@ -28,8 +29,8 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
     """Bridge RaceLink configuration and quick actions into RotorHazard UI.
 
     Static UI elements bootstrap once on startup:
-    ``rl_settings``, ``rl_quickset``, ``rl_device_config``,
-    ``rl_groups_config``, ``rl_assignToNewGroup``,
+    ``rl_settings``, ``rl_quickset``, the links to the page of RaceLink
+    in both, ``rl_assignToNewGroup``,
     ``rl_btn_set_defaults``, ``rl_btn_force_groups``,
     ``rl_btn_get_devices``, ``rl_run_autodetect``,
     ``rl_quickset_brightness``, and ``run_quickset``.
@@ -295,6 +296,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         if not self._settings_panel_bootstrapped:
             logger.debug("RL: Bootstrapping settings panel (one-shot)")
             self.rhapi.ui.register_panel("rl_settings", "RaceLink Plugin", "settings")
+            self.rhapi.ui.register_markdown("rl_settings", "rl_page_link", PANEL_LINK)
             self._register_static_settings_fields()
             self._register_static_settings_quickbuttons()
             self._settings_panel_bootstrapped = True
@@ -309,24 +311,6 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
 
     def _register_static_settings_fields(self) -> None:
         """Register settings fields that do not depend on runtime state."""
-        self.rhapi.fields.register_option(
-            UIField(
-                "rl_device_config",
-                "Device Config",
-                UIFieldType.TEXT,
-                private=False,
-            ),
-            "rl_settings",
-        )
-        self.rhapi.fields.register_option(
-            UIField(
-                "rl_groups_config",
-                "Groups Config",
-                UIFieldType.TEXT,
-                private=False,
-            ),
-            "rl_settings",
-        )
         self.rhapi.fields.register_option(
             UIField(
                 "rl_assignToNewGroup",
@@ -541,6 +525,9 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         if not self._quickset_panel_bootstrapped:
             logger.debug("RL: Bootstrapping quickset panel (one-shot)")
             self.rhapi.ui.register_panel("rl_quickset", "RaceLink Quickset", "run")
+            self.rhapi.ui.register_markdown(
+                "rl_quickset", "rl_quickset_page_link", PANEL_LINK
+            )
             self._register_static_quickset_fields()
             self._quickset_panel_bootstrapped = True
         # Dynamic: depend on the current group / preset lists.
