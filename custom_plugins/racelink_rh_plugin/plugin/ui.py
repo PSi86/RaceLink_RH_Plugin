@@ -448,10 +448,9 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
             and int(getattr(device, "dev_type", 0) or 0) not in dev_types_set
         ):
             return False
-        if capability_set:
-            if not capability_set.issubset(get_device_info(device)["caps"]):
-                return False
-        return True
+        return not capability_set or capability_set.issubset(
+            get_device_info(device)["caps"]
+        )
 
     def _build_device_options(
         self,
