@@ -287,27 +287,31 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         """Register the RaceLink settings panel, static fields and buttons.
 
         The panel and its static elements are bootstrapped on the first call
-        (and never again). The only dynamic element on this panel,
-        ``rl_assignToGroup``, is re-registered on every call because its
-        options track ``uiDiscoveryGroupList``.
+        (and never again). The two group lists are re-registered on every call.
+
+        RotorHazard draws the fields in the order of their first registration
+        and all buttons below them, so the fields of the search come last, next
+        to its button.
         """
         logger.debug("RL: Refreshing settings UI (dynamic scope)")
         self._ensure_ui_state()
-        if not self._settings_panel_bootstrapped:
+        bootstrap = not self._settings_panel_bootstrapped
+        if bootstrap:
             logger.debug("RL: Bootstrapping settings panel (one-shot)")
             self.rhapi.ui.register_panel("rl_settings", "RaceLink Plugin", "settings")
             self.rhapi.ui.register_markdown("rl_settings", "rl_page_link", PANEL_LINK)
+        # Dynamic: depend on the current group list.
+        self._register_track_effects_ui()
+        self._register_assign_to_group_only()
+        if bootstrap:
             self._register_static_settings_fields()
             self._register_static_settings_quickbuttons()
             self._settings_panel_bootstrapped = True
-        # Dynamic: depends on the current group list.
-        self._register_assign_to_group_only()
-        self._register_track_effects_ui()
 
     def _register_track_effects_ui(self) -> None:
         """Register the start/finish tint (its group list tracks ``GROUPS``)."""
         if self.track_effects is not None:
-            self.track_effects.register_ui()
+            self.track_effects.register_ui("rl_settings")
 
     def _register_static_settings_fields(self) -> None:
         """Register settings fields that do not depend on runtime state."""
@@ -317,6 +321,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
                 "New Group Name",
                 UIFieldType.TEXT,
                 private=False,
+                desc='Only used with "New Group"',
             ),
             "rl_settings",
         )

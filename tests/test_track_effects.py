@@ -183,14 +183,27 @@ def test_reloading_the_same_groups_keeps_the_choice() -> None:
     assert rig.rhapi.ui.messages == []
 
 
-def test_panel_is_registered_once() -> None:
+def test_all_settings_are_in_one_panel() -> None:
+    """RotorHazard draws the fields in this order, the buttons below them."""
+    rig = _Rig()
+    assert rig.rhapi.ui.panels == ["rl_settings", "rl_quickset"]
+    registered = rig.rhapi.fields.registered
+    assert [name for name, panel in registered if panel == "rl_settings"] == [
+        "rl_fx_start_group",
+        "rl_fx_strength",
+        "rl_fx_duration_ms",
+        "rl_assignToGroup",
+        "rl_assignToNewGroup",
+    ]
+
+
+def test_settings_are_registered_once() -> None:
     """Only the group list changes; everything else stays registered."""
     rig = _Rig()
-    assert rig.rhapi.ui.panels.count("rl_track_effects") == 1
     rig.rhapi.fields.registered.clear()
     rig.adapter.sync_rotorhazard_ui()
     names = [name for name, _panel in rig.rhapi.fields.registered]
-    assert rig.rhapi.ui.panels.count("rl_track_effects") == 1
+    assert rig.rhapi.ui.panels.count("rl_settings") == 1
     assert "rl_fx_start_group" in names
     assert "rl_fx_strength" not in names
 
@@ -201,4 +214,6 @@ def test_adapter_works_without_track_effects() -> None:
     controller = _FakeController([], [_FakeGroup("Gate 1")])
     rhapi = _RhApi({})
     ui_module.RotorHazardUIAdapter(controller, rhapi).sync_rotorhazard_ui()
-    assert "rl_track_effects" not in rhapi.ui.panels
+    names = [name for name, _panel in rhapi.fields.registered]
+    assert "rl_assignToGroup" in names
+    assert not [name for name in names if name.startswith("rl_fx_")]

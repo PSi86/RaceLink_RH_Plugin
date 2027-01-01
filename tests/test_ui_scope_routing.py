@@ -327,7 +327,7 @@ def test_the_settings_offer_only_fields_that_do_something() -> None:
     ui_module.RotorHazardUIAdapter(controller, rhapi).register_settings()
 
     fields = [name for name, panel in rhapi.fields.registered if panel == "rl_settings"]
-    assert fields == ["rl_assignToNewGroup", "rl_assignToGroup"]
+    assert fields == ["rl_assignToGroup", "rl_assignToNewGroup"]
 
 
 def test_device_specials_scope_is_noop() -> None:

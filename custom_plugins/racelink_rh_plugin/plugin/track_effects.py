@@ -17,7 +17,6 @@ from RHUI import UIField, UIFieldSelectOption, UIFieldType
 
 from .group_numbers import OPT_START_GROUP, exists
 
-PANEL = "rl_track_effects"
 OPT_STRENGTH = "rl_fx_strength"
 OPT_DURATION_MS = "rl_fx_duration_ms"
 
@@ -71,10 +70,8 @@ class TrackEffects:
 
     # -- settings ------------------------------------------------------------
 
-    def register_ui(self) -> None:
-        """Register the settings panel; refresh the group list on every call."""
-        if not self._bootstrapped:
-            self._rhapi.ui.register_panel(PANEL, "RaceLink Track Effects", "settings")
+    def register_ui(self, panel: str) -> None:
+        """Register the settings; refresh the group list on every call."""
         options = [UIFieldSelectOption(OFF, "Off")]
         options += [
             UIFieldSelectOption(gid, group.name)
@@ -84,35 +81,35 @@ class TrackEffects:
         self._rhapi.fields.register_option(
             UIField(
                 OPT_START_GROUP,
-                "Start/finish group",
+                "Start/finish tint: group",
                 UIFieldType.SELECT,
                 options=options,
                 value=OFF,
                 desc="Gates that glow softly in the seat's colour at each crossing",
             ),
-            PANEL,
+            panel,
         )
         if self._bootstrapped:
             return
         self._rhapi.fields.register_option(
             UIField(
                 OPT_STRENGTH,
-                "Tint strength (%)",
+                "Start/finish tint: strength (%)",
                 UIFieldType.BASIC_INT,
                 value=DEFAULT_STRENGTH_PCT,
                 desc="How much of the seat's colour is mixed into the running effect",
             ),
-            PANEL,
+            panel,
         )
         self._rhapi.fields.register_option(
             UIField(
                 OPT_DURATION_MS,
-                "Tint duration (ms)",
+                "Start/finish tint: duration (ms)",
                 UIFieldType.BASIC_INT,
                 value=DEFAULT_DURATION_MS,
                 desc="Including fading in and out; the nodes fade for at least 800 ms",
             ),
-            PANEL,
+            panel,
         )
         self._bootstrapped = True
 
