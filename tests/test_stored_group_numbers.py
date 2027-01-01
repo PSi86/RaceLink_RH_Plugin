@@ -78,7 +78,6 @@ def test_settings_and_event_actions_follow_a_new_order() -> None:
         _preset("2", rl_action_group="3", rl_action_brightness="2"),
         {"event": "heatSet", "effect": "gcaction", "rl_action_group": "3"},
         rl_quickset_group="3",
-        rl_assignToGroup="2",
         rl_fx_start_group="2",
     )
     everyone, _gate1, start, gate3 = rig.groups
@@ -89,7 +88,6 @@ def test_settings_and_event_actions_follow_a_new_order() -> None:
     ]
     options = rig.rhapi.db.options
     assert options["rl_quickset_group"] == 2
-    assert options["rl_assignToGroup"] == 1
     assert options["rl_fx_start_group"] == 1
     assert rig.rhapi.ui.messages == []
 
@@ -112,7 +110,6 @@ def test_a_deleted_group_leaves_its_settings_without_a_group() -> None:
         {"event": "heatSet", "effect": "gcaction", "rl_action_group": "2"},
         _preset("3", rl_action_group="2"),
         rl_quickset_group="2",
-        rl_assignToGroup="2",
         rl_fx_start_group="2",
     )
     everyone, gate1, _start, gate3 = rig.groups
@@ -125,7 +122,6 @@ def test_a_deleted_group_leaves_its_settings_without_a_group() -> None:
     assert [a.get("rl_action_group") for a in rig.actions] == [None, "none", "none"]
     options = rig.rhapi.db.options
     assert options["rl_quickset_group"] == "none"
-    assert options["rl_assignToGroup"] == 0
     assert options["rl_fx_start_group"] == 0
     (message,) = rig.rhapi.ui.messages
     assert "Start is gone" in message
@@ -138,7 +134,6 @@ def test_gaps_are_not_offered() -> None:
     everyone, gate1, _start, gate3 = rig.groups
     rig.change_groups([everyone, gate1, _gap(), gate3])
     assert rig.options_of("rl_quickset_group") == [255, 1, 3, "none"]
-    assert rig.options_of("rl_assignToGroup") == [0, 1, 3]
     assert rig.options_of("rl_fx_start_group") == [0, 1, 3]
 
 
@@ -198,12 +193,11 @@ _HOME = ("Gate 1", "Start", "Gate 3")
 
 
 def _in_use(**more: Any) -> _ActionsRig:
-    """All five places that store a group, each with "Start" or "Gate 3"."""
+    """All places that store a group, each with "Start" or "Gate 3"."""
     rig = _ActionsRig(
         _preset("2", rl_action_group="3"),
         {"event": "heatSet", "effect": "gcaction", "rl_action_group": "2"},
         rl_quickset_group="3",
-        rl_assignToGroup="2",
         rl_fx_start_group="2",
         **more,
     )
@@ -220,13 +214,12 @@ def _settings(rig: _ActionsRig) -> list[str]:
             preset["rl_action_group"],
             colour["rl_action_group"],
             options["rl_quickset_group"],
-            options["rl_assignToGroup"],
             options["rl_fx_start_group"],
         )
     ]
 
 
-_WITHOUT = ["none", "none", "none", "none", "0", "0"]
+_WITHOUT = ["none", "none", "none", "none", "0"]
 
 
 @pytest.mark.parametrize("uids", ["home ", ""])
@@ -244,7 +237,7 @@ def test_settings_return_with_the_configuration(
     assert _settings(rig) == _WITHOUT
     rig.rhapi.ui.messages.clear()
     rig.change_groups(_loaded(*_HOME, uids=uids))
-    assert _settings(rig) == before == ["2", "3", "2", "3", "2", "2"]
+    assert _settings(rig) == before == ["2", "3", "2", "3", "2"]
     assert rig.actions == json.loads(stored)
     messages = " ".join(rig.rhapi.ui.messages)
     assert "Start is back" in messages
@@ -276,7 +269,7 @@ def test_settings_return_after_a_restart_of_rotorhazard() -> None:
     restarted = _ActionsRig(*rig.actions, **rig.rhapi.db.options)
     assert _settings(restarted) == _WITHOUT
     restarted.change_groups(_loaded(*_HOME, uids="home "))
-    assert _settings(restarted) == ["2", "3", "2", "3", "2", "2"]
+    assert _settings(restarted) == ["2", "3", "2", "3", "2"]
 
 
 def test_a_choice_made_in_between_stays() -> None:
@@ -289,7 +282,7 @@ def test_a_choice_made_in_between_stays() -> None:
     rig.rhapi.db.options["rl_fx_start_group"] = 1
     rig.change_groups([*rig.present, _group("Gate B", "other Gate B")])
     rig.change_groups([*rig.present, _group("Start", "home Start")])
-    assert _settings(rig) == ["3", "none", "1", "none", "3", "1"]
+    assert _settings(rig) == ["3", "none", "1", "none", "1"]
 
 
 def test_a_new_group_of_the_same_name_is_another_one() -> None:
@@ -314,7 +307,7 @@ def test_a_renamed_group_is_not_taken_for_another() -> None:
 def test_unreadable_notes_do_no_harm(stored: str) -> None:
     """They come from the database, which other versions write as well."""
     rig = _in_use(rl_lost_groups=stored)
-    assert _settings(rig) == ["2", "3", "2", "3", "2", "2"]
+    assert _settings(rig) == ["2", "3", "2", "3", "2"]
 
 
 def test_actions_that_cannot_be_saved_are_reported() -> None:

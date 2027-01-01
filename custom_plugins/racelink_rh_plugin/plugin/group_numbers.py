@@ -27,7 +27,6 @@ logger = logging.getLogger(__name__)
 NO_GROUP = "none"
 
 OPT_QUICKSET_GROUP = "rl_quickset_group"
-OPT_ASSIGN_GROUP = "rl_assignToGroup"
 OPT_START_GROUP = "rl_fx_start_group"
 # Option -> value without a group, what that means for the operator, and what
 # it means when the group is back.
@@ -36,11 +35,6 @@ _OPTIONS = {
         NO_GROUP,
         "the quickset has no group",
         "the quickset uses it again",
-    ),
-    OPT_ASSIGN_GROUP: (
-        0,
-        "discovered devices go to a new group",
-        "discovered devices go to it again",
     ),
     OPT_START_GROUP: (
         0,

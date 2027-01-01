@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from typing import Any
 
 from RHUI import UIField, UIFieldSelectOption, UIFieldType
@@ -30,17 +29,18 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
 
     Static UI elements bootstrap once on startup:
     ``rl_settings``, ``rl_quickset``, the links to the page of RaceLink
-    in both, ``rl_assignToNewGroup``,
-    ``rl_btn_set_defaults``, ``rl_btn_force_groups``,
-    ``rl_btn_get_devices``, ``rl_run_autodetect``,
+    in both, ``rl_fx_strength``, ``rl_fx_duration_ms``,
     ``rl_quickset_brightness``, and ``run_quickset``.
 
     Dynamic UI elements re-register only when their backing data changes:
-    ``rl_assignToGroup``, ``rl_quickset_group`` and ``rl_fx_start_group``
-    for ``GROUPS``, ``rl_quickset_preset`` for ``RL_PRESETS``, the
-    default-group ``ActionEffect`` for ``GROUPS`` or ``RL_PRESETS``, and
-    special ``ActionEffect`` definitions for ``GROUPS``, ``DEVICES``,
+    ``rl_quickset_group`` and ``rl_fx_start_group`` for ``GROUPS``,
+    ``rl_quickset_preset`` for ``RL_PRESETS``, the default-group
+    ``ActionEffect`` for ``GROUPS`` or ``RL_PRESETS``, and special
+    ``ActionEffect`` definitions for ``GROUPS``, ``DEVICES``,
     ``DEVICE_MEMBERSHIP``, or ``RL_PRESETS``.
+
+    Searching for devices, sending groups again and connecting gateways is
+    done on the page of RaceLink, which shows the progress and the result.
 
     DEVICE_SPECIALS alone does not affect any RH UI element -- it only writes
     the specials dict to the device record. The WebUI re-renders from SSE.
@@ -92,9 +92,6 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         self._group_numbers.follow()
         self.controller.uiDeviceList = self.createUiDevList()
         self.controller.uiGroupList = self.createUiGroupList()
-        self.controller.uiDiscoveryGroupList = self.createUiGroupList(
-            exclude_static=True
-        )
 
     def sync_rotorhazard_ui(self, *, broadcast_panels: bool = False) -> None:
         """Refresh cached UI state and re-register dependent RotorHazard UI hooks."""
@@ -201,7 +198,6 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         touched_default_action = False
 
         if needs_groups:
-            self._register_assign_to_group_only()
             self._register_quickset_group_only()
             self._register_track_effects_ui()
             touched_default_action = True
@@ -256,9 +252,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
 
     def _ensure_ui_state(self) -> None:
         """Ensure controller UI list attributes exist before UI registration."""
-        if not hasattr(self.controller, "uiGroupList") or not hasattr(
-            self.controller, "uiDiscoveryGroupList"
-        ):
+        if not hasattr(self.controller, "uiGroupList"):
             self.refresh_ui_state()
 
     def _get_select_options(
@@ -284,105 +278,23 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         return []
 
     def register_settings(self) -> None:
-        """Register the RaceLink settings panel, static fields and buttons.
+        """Register the RaceLink settings panel with its link and its settings.
 
-        The panel and its static elements are bootstrapped on the first call
-        (and never again). The two group lists are re-registered on every call.
-
-        RotorHazard draws the fields in the order of their first registration
-        and all buttons below them, so the fields of the search come last, next
-        to its button.
+        The panel and the link are registered on the first call only, the group
+        list of the start/finish tint on every call.
         """
         logger.debug("RL: Refreshing settings UI (dynamic scope)")
-        self._ensure_ui_state()
-        bootstrap = not self._settings_panel_bootstrapped
-        if bootstrap:
+        if not self._settings_panel_bootstrapped:
             logger.debug("RL: Bootstrapping settings panel (one-shot)")
             self.rhapi.ui.register_panel("rl_settings", "RaceLink Plugin", "settings")
             self.rhapi.ui.register_markdown("rl_settings", "rl_page_link", PANEL_LINK)
-        # Dynamic: depend on the current group list.
-        self._register_track_effects_ui()
-        self._register_assign_to_group_only()
-        if bootstrap:
-            self._register_static_settings_fields()
-            self._register_static_settings_quickbuttons()
             self._settings_panel_bootstrapped = True
+        self._register_track_effects_ui()
 
     def _register_track_effects_ui(self) -> None:
         """Register the start/finish tint (its group list tracks ``GROUPS``)."""
         if self.track_effects is not None:
             self.track_effects.register_ui("rl_settings")
-
-    def _register_static_settings_fields(self) -> None:
-        """Register settings fields that do not depend on runtime state."""
-        self.rhapi.fields.register_option(
-            UIField(
-                "rl_assignToNewGroup",
-                "New Group Name",
-                UIFieldType.TEXT,
-                private=False,
-                desc='Only used with "New Group"',
-            ),
-            "rl_settings",
-        )
-
-    def _register_assign_to_group_only(self) -> None:
-        """Register only ``rl_assignToGroup`` (depends on uiDiscoveryGroupList)."""
-        self._ensure_ui_state()
-        temp_ui_group_list = [UIFieldSelectOption(0, "New Group")]
-        temp_ui_group_list += self.controller.uiDiscoveryGroupList
-        self.rhapi.fields.register_option(
-            UIField(
-                "rl_assignToGroup",
-                "Add discovered Devices to Group",
-                UIFieldType.SELECT,
-                options=temp_ui_group_list,
-                value=temp_ui_group_list[0].value,
-            ),
-            "rl_settings",
-        )
-
-    def _register_static_settings_quickbuttons(self) -> None:
-        """Register the static quickbuttons of the settings panel."""
-        self.rhapi.ui.register_quickbutton(
-            "rl_settings",
-            "rl_btn_set_defaults",
-            "Save Configuration",
-            self._save_configuration_action,
-            args={"manual": True},
-        )
-        self.rhapi.ui.register_quickbutton(
-            "rl_settings",
-            "rl_btn_force_groups",
-            "Re-sync group config",
-            self.controller.forceGroups,
-            args={"manual": True},
-        )
-        self.rhapi.ui.register_quickbutton(
-            "rl_settings",
-            "rl_btn_get_devices",
-            "Discover Devices",
-            self.discoveryAction,
-            args={"manual": True},
-        )
-        self.rhapi.ui.register_quickbutton(
-            "rl_settings",
-            "rl_run_autodetect",
-            "Reconnect Gateways",
-            self.controller.discoverPort,
-            args={"manual": True},
-        )
-
-    def _save_configuration_action(self, args: Any = None) -> None:
-        """Quickbutton handler for "Save Configuration".
-
-        Binding ``self.controller.save_to_db`` directly would invoke it with a
-        missing ``scopes`` argument, which falls back to ``{FULL}`` and
-        therefore re-registers every static UI element. The Save button only
-        flushes state to disk -- nothing visible changes -- so we pass
-        ``scopes={NONE}`` to signal "no UI refresh needed".
-        """
-        self.controller.save_to_db(args or {"manual": True}, scopes={state_scope.NONE})
 
     def createUiDevList(self) -> list[UIFieldSelectOption]:  # noqa: N802
         """Build an unfiltered device selection list."""
@@ -497,15 +409,12 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         name = str(getattr(group, "name", ""))
         return name in self._ALL_DEVICES_BROADCAST_GROUP_NAMES
 
-    def createUiGroupList(  # noqa: N802
-        self,
-        exclude_static: bool = False,  # noqa: FBT001, FBT002
-    ) -> list[UIFieldSelectOption]:
+    def createUiGroupList(self) -> list[UIFieldSelectOption]:  # noqa: N802
         """Build the selectable group list for the UI."""
         logger.debug("RL: Creating UI group select options")
         group_options: list[UIFieldSelectOption] = []
         for index, group in enumerate(self._groups()):
-            if not exists(group) or (exclude_static and group.static_group != 0):
+            if not exists(group):
                 continue
             value = 255 if self._is_all_devices_broadcast_group(group) else index
             group_options.append(UIFieldSelectOption(value, group.name))
@@ -636,28 +545,6 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
             self.apply_scoped_update({state_scope.WLED_PRESETS}, broadcast_panels=True)
         except Exception:
             logger.exception("Unable to refresh RaceLink quickset UI")
-
-    def discoveryAction(self, _args: Any = None) -> None:  # noqa: N802
-        """Discover devices and put them into the chosen group or a new one.
-
-        The host does the rest: a group takes only devices of its network, a new
-        one is created when something was found, and the operator is told what
-        has become of every device.
-        """
-        group_selected = int(self.rhapi.db.option("rl_assignToGroup", None) or 0)
-        if group_selected:
-            self.controller.searchIntoGroup(group_selected)
-            return
-        configured_name = self.rhapi.db.option("rl_assignToNewGroup", None)
-        self.controller.searchIntoGroup(
-            None, self._build_new_group_name(configured_name)
-        )
-
-    def _build_new_group_name(self, configured_name: str | None) -> str:
-        """Build a timestamped group name for discovery-created groups."""
-        base_name = configured_name or "New Group"
-        timestamp = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
-        return f"{base_name} {timestamp}"
 
     def get_current_heat_slot_list(self) -> list[tuple[int, str, str]]:
         """Expose current heat slots through the UI adapter."""

@@ -211,12 +211,6 @@ class _FakeController:
     def save_to_db(self, *_args: Any, **_kwargs: Any) -> None:
         return None
 
-    def forceGroups(self, *_args: Any, **_kwargs: Any) -> None:  # noqa: N802
-        return None
-
-    def discoverPort(self, *_args: Any, **_kwargs: Any) -> None:  # noqa: N802
-        return None
-
 
 class _FakeFields:
     def __init__(self) -> None:
@@ -320,15 +314,16 @@ def test_both_panels_lead_to_the_page_of_racelink() -> None:
         assert 'href="/racelink/" target="_blank"' in text
 
 
-def test_the_settings_offer_only_fields_that_do_something() -> None:
-    """Devices and groups are no longer stored in options of their own."""
+def test_the_settings_repeat_nothing_of_the_page_of_racelink() -> None:
+    """Searching, sending groups again and connecting gateways is done there."""
     ui_module = _import_adapter()
     rhapi = _FakeRhApi()
     controller = _FakeController([], [_FakeGroup("Pilots")])
-    ui_module.RotorHazardUIAdapter(controller, rhapi).register_settings()
+    ui_module.RotorHazardUIAdapter(controller, rhapi).sync_rotorhazard_ui()
 
     fields = [name for name, panel in rhapi.fields.registered if panel == "rl_settings"]
-    assert fields == ["rl_assignToGroup", "rl_assignToNewGroup"]
+    assert fields == []
+    assert rhapi.ui.quickbuttons == [("rl_quickset", "run_quickset")]
 
 
 def test_device_specials_scope_is_noop() -> None:
@@ -364,9 +359,7 @@ def test_groups_scope_refreshes_group_bound_fields_only() -> None:
     )
 
     names = harness.registered_field_names()
-    assert "rl_assignToGroup" in names
     assert "rl_quickset_group" in names
-    assert "rl_assignToNewGroup" not in names
     assert "rl_quickset_brightness" not in names
     assert harness.rhapi.ui.quickbuttons == []
     assert harness.controller.action_reg_fn.called
@@ -382,7 +375,6 @@ def test_rl_presets_scope_refreshes_preset_selectors_only() -> None:
     names = harness.registered_field_names()
     assert "rl_quickset_preset" in names
     assert "rl_quickset_group" not in names
-    assert "rl_assignToGroup" not in names
 
 
 def test_scenes_scope_refreshes_scene_action_only() -> None:
@@ -397,11 +389,10 @@ def test_scenes_scope_refreshes_scene_action_only() -> None:
         {harness.state_scope.SCENES}, broadcast_panels=True
     )
 
-    # No quickset / assign-to-group fields touched
+    # No quickset fields touched
     names = harness.registered_field_names()
     assert "rl_quickset_preset" not in names
     assert "rl_quickset_group" not in names
-    assert "rl_assignToGroup" not in names
 
     # The RaceLink Scene ActionEffect was registered (action_reg_fn called).
     assert harness.controller.action_reg_fn.called
@@ -427,9 +418,7 @@ def test_full_scope_reregisters_only_dynamic_after_bootstrap() -> None:
     )
 
     names = set(harness.registered_field_names())
-    assert "rl_assignToNewGroup" not in names
     assert "rl_quickset_brightness" not in names
-    assert "rl_assignToGroup" in names
     assert "rl_quickset_group" in names
     assert "rl_quickset_preset" in names
     # Scenes ActionEffect is part of the dynamic re-register set on FULL.
@@ -440,12 +429,7 @@ def test_full_scope_reregisters_only_dynamic_after_bootstrap() -> None:
     ]
     assert len(rl_scene_action_calls) == 1
 
-    quickbutton_names = [key for _panel, key in harness.rhapi.ui.quickbuttons]
-    assert "rl_btn_set_defaults" not in quickbutton_names
-    assert "rl_btn_force_groups" not in quickbutton_names
-    assert "rl_btn_get_devices" not in quickbutton_names
-    assert "rl_run_autodetect" not in quickbutton_names
-    assert "run_quickset" not in quickbutton_names
+    assert harness.rhapi.ui.quickbuttons == []
 
 
 def test_device_membership_scope_does_not_touch_static_ui() -> None:
@@ -470,29 +454,6 @@ def test_second_sync_is_idempotent_for_static_quickbuttons() -> None:
     harness.adapter.sync_rotorhazard_ui(broadcast_panels=False)
     quickbutton_names = [key for _panel, key in harness.rhapi.ui.quickbuttons]
     assert quickbutton_names == []
-
-
-def test_discover_button_leaves_the_groups_to_the_host() -> None:
-    """The host knows the networks, creates groups, saves and reports."""
-    harness = _build_scope_harness()
-    search = harness.controller.searchIntoGroup = MagicMock(name="searchIntoGroup")
-    options: dict[str, Any] = {}
-    harness.rhapi.db.option = lambda key, default=None: options.get(key, default)
-    groups = len(harness.controller.group_repository.list())
-
-    options["rl_assignToGroup"] = "1"
-    harness.adapter.discoveryAction({"manual": True})
-    search.assert_called_once_with(1)
-
-    for value in ("0", None):
-        search.reset_mock()
-        options.update(rl_assignToGroup=value, rl_assignToNewGroup="Gate")
-        harness.adapter.discoveryAction()
-        ((group, name), _kwargs) = search.call_args
-        assert group is None
-        assert name.startswith("Gate 20")
-
-    assert len(harness.controller.group_repository.list()) == groups
 
 
 def test_a_node_that_works_as_a_start_block_is_offered_as_one() -> None:
