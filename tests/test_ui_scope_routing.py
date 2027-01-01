@@ -107,6 +107,7 @@ def _install_rhui_stub() -> None:
             TEXT = "TEXT"
             SELECT = "SELECT"
             BASIC_INT = "BASIC_INT"
+            NUMBER = "NUMBER"
 
         rhui.UIField = UIField
         rhui.UIFieldSelectOption = UIFieldSelectOption

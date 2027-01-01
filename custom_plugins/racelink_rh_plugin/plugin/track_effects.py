@@ -105,8 +105,10 @@ class TrackEffects:
             UIField(
                 OPT_DURATION_MS,
                 "Start/finish tint: duration (ms)",
-                UIFieldType.BASIC_INT,
+                # BASIC_INT ends at 999 and would mark the default as wrong.
+                UIFieldType.NUMBER,
                 value=DEFAULT_DURATION_MS,
+                html_attributes={"min": MIN_DURATION_MS, "max": MAX_DURATION_MS},
                 desc="Including fading in and out; the nodes fade for at least 800 ms",
             ),
             panel,

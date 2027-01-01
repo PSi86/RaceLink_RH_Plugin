@@ -197,6 +197,14 @@ def test_all_settings_are_in_one_panel() -> None:
     ]
 
 
+def test_the_default_duration_is_allowed() -> None:
+    """RotorHazard limits BASIC_INT to 999 and draws a red frame above it."""
+    field = _Rig().rhapi.fields.fields["rl_fx_duration_ms"]
+    assert field.field_type == "NUMBER"
+    limits = field.kwargs["html_attributes"]
+    assert limits["min"] <= field.value <= limits["max"]
+
+
 def test_settings_are_registered_once() -> None:
     """Only the group list changes; everything else stays registered."""
     rig = _Rig()
