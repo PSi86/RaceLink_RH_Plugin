@@ -20,6 +20,16 @@ NOT_SENT = "its preset is gone or no gateway has sent it. The log says which."
 START_BLOCK_CONTROL = "startblock_control"
 ALL_START_BLOCKS = 255
 
+# Some reasons for a failed step come from the host as a code.
+STEP_ERRORS = {
+    "degraded": "not everything was sent",
+    "missing_preset_id": "no preset is chosen",
+    "offset_group_partial_failure": "not everything was sent",
+    "scene_not_found": "it does not exist any more",
+    "send_failed": "the gateway did not send it",
+    "target_not_found": "its device or group does not exist any more",
+}
+
 ActionPayload = dict[str, Any]
 RegisterArgs = dict[str, Any]
 OptionMeta = dict[str, Any]
@@ -35,6 +45,14 @@ def _not_confirmed(blocks: Iterable[dict[str, Any]]) -> str:
         for block in blocks
     ]
     return f"RaceLink: the pilots are not confirmed by start block {', '.join(named)}."
+
+
+def _step_error(error: Any) -> str:
+    """Say a reason in words."""
+    error = str(error)
+    if error.startswith("preset_not_found"):
+        return "its preset does not exist any more"
+    return STEP_ERRORS.get(error, error)
 
 
 class RotorHazardActionsMixin:
@@ -208,18 +226,24 @@ class RotorHazardActionsMixin:
             return
         ok = bool(getattr(result, "ok", False))
         self._report_outcome(
-            f"scene {scene_key!r}",
+            f'scene "{self._scene_name(scene_key)}"',
             ok=ok,
             detail="" if ok else self._scene_error(result),
         )
+
+    def _scene_name(self, key: str) -> str:
+        """Return the name of a scene as the page shows it."""
+        names = {str(o.value): o.label for o in self._scene_options_for_action()}
+        return names.get(key, key)
 
     @staticmethod
     def _scene_error(result: Any) -> str:
         """Say why a scene failed: its first step that did."""
         for number, step in enumerate(getattr(result, "actions", None) or [], 1):
             if not getattr(step, "ok", True):
-                return f"step {number}: {getattr(step, 'error', None) or 'failed'}"
-        return str(getattr(result, "error", None) or "it failed")
+                error = _step_error(getattr(step, "error", None) or "failed")
+                return f"step {number}: {error}"
+        return _step_error(getattr(result, "error", None) or "it failed")
 
     def _report_outcome(self, what: str, *, ok: bool, detail: str = "") -> None:
         """Tell the operator that ``what`` was not done.

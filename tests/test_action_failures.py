@@ -26,8 +26,8 @@ def test_a_scene_names_the_step_that_failed() -> None:
     )
     rig.adapter.applyScene({"rl_action_scene": "start"})
     (message,) = rig.rhapi.ui.messages
-    assert "scene 'start'" in message
-    assert "step 2: send_failed" in message
+    assert 'scene "Start"' in message
+    assert "step 2: the gateway did not send it" in message
 
 
 def test_the_same_failure_is_shown_once_until_it_works_again() -> None:

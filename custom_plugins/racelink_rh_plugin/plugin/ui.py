@@ -365,7 +365,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         self.rhapi.ui.register_quickbutton(
             "rl_settings",
             "rl_btn_force_groups",
-            "Set all Groups",
+            "Re-sync group config",
             self.controller.forceGroups,
             args={"manual": True},
         )
@@ -379,7 +379,7 @@ class RotorHazardUIAdapter(RotorHazardActionsMixin, RotorHazardDataIOMixin):
         self.rhapi.ui.register_quickbutton(
             "rl_settings",
             "rl_run_autodetect",
-            "Detect USB Communicator",
+            "Reconnect Gateways",
             self.controller.discoverPort,
             args={"manual": True},
         )

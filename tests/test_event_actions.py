@@ -194,6 +194,25 @@ def test_no_gateway_and_no_start_block() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        ("send_failed", "the gateway did not send it"),
+        ("preset_not_found: 'p1'", "its preset does not exist any more"),
+        ("A is off", "A is off"),
+    ],
+)
+def test_a_failed_scene_is_named_as_on_the_page(error: str, said: str) -> None:
+    """Neither its key nor a code of the host."""
+    rig = _start_blocks()
+    scene = {"key": "start", "label": "Race Start"}
+    rig.controller.scenes_service.list = lambda: [scene]
+    steps = [MagicMock(ok=True), MagicMock(ok=False, error=error)]
+    rig.controller.runScene = MagicMock(return_value=MagicMock(ok=False, actions=steps))
+    rig.fire("rl_scene_action")
+    assert rig.messages == [f'RaceLink: scene "Race Start" failed, step 2: {said}']
+
+
 def test_another_reason_for_a_failed_scene_is_shown() -> None:
     """The first one may stay for the whole day."""
     rig = _start_blocks()
