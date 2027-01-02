@@ -30,6 +30,18 @@ def test_a_scene_names_the_step_that_failed() -> None:
     assert "step 2: the gateway did not send it" in message
 
 
+def test_a_scene_that_was_stopped_has_not_failed() -> None:
+    """Somebody has pressed Stop on the page. What failed before that still counts."""
+    rig = _ActionsRig()
+    for failed, messages in ((None, 0), ("send_failed", 1)):
+        result = _scene(failed, None, "skipped: stopped")
+        result.stopped_at_index = 1
+        rig.controller.runScene = MagicMock(return_value=result)
+        rig.adapter.applyScene({"rl_action_scene": "start"})
+        assert len(rig.rhapi.ui.messages) == messages
+    assert "step 1: the gateway did not send it" in rig.rhapi.ui.messages[0]
+
+
 def test_the_same_failure_is_shown_once_until_it_works_again() -> None:
     """An action may run at every pass of a race."""
     rig = _ActionsRig()

@@ -225,6 +225,10 @@ class RotorHazardActionsMixin:
             logger.exception("applyScene: runScene(%r) raised", scene_key)
             return
         ok = bool(getattr(result, "ok", False))
+        stopped = getattr(result, "stopped_at_index", None)
+        if isinstance(stopped, int):
+            # Somebody has stopped it on the page. Only the steps before count.
+            ok = all(step.ok for step in result.actions[: stopped + 1])
         self._report_outcome(
             f'scene "{self._scene_name(scene_key)}"',
             ok=ok,
